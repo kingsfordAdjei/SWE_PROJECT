@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWE PROJECT</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <p class="eyebrow">SWE PROJECT</p>
+      <h1>Full-stack starter</h1>
+      <p class="sub">GitHub &rarr; Render &rarr; Supabase</p>
+    </header>
+
+    <section class="cards" aria-label="Pipeline status">
+      <div class="card">
+        <span class="label">Render</span>
+        <strong id="render-status">Checking…</strong>
+      </div>
+      <div class="card">
+        <span class="label">Supabase</span>
+        <strong id="supabase-status">Checking…</strong>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Items</h2>
+      <p class="hint" id="table-hint" hidden></p>
+      <form id="item-form">
+        <input id="item-title" type="text" maxlength="200" placeholder="Add something to save in Supabase" required />
+        <button type="submit">Add</button>
+      </form>
+      <ul id="item-list" class="list"></ul>
+    </section>
+
+    <footer>
+      <a href="/status">/status</a>
+      <a href="/health">/health</a>
+      <a href="/supabase">/supabase</a>
+    </footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
