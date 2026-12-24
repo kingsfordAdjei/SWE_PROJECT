@@ -27,9 +27,31 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ status: 'ok', supabase: 'connected', http: r.status }));
       })
       .catch((e) => {
+        const cause = e && e.cause ? e.cause : {};
         res.writeHead(502, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ status: 'error', error: String(e) }));
+        res.end(JSON.stringify({
+          status: 'error',
+          error: String(e),
+          code: cause.code || null,
+          reason: cause.message || null
+        }));
       });
+    return;
+  }
+
+  if (req.url === '/status') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      status: 'ok',
+      service: 'SWE_PROJECT',
+      github: 'https://github.com/kingsfordAdjei/SWE_PROJECT',
+      render: 'https://swe-project-1rpx.onrender.com',
+      supabaseUrl: process.env.SUPABASE_URL || null,
+      supabaseConfigured: Boolean(
+        process.env.SUPABASE_URL &&
+        (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_PUBLISHABLE_KEY)
+      )
+    }));
     return;
   }
 
