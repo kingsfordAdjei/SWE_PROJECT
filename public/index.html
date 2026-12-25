@@ -3,44 +3,150 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SWE PROJECT</title>
+  <title>Kingsford Homes &amp; Beddings</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <main class="wrap">
-    <header>
-      <p class="eyebrow">SWE PROJECT</p>
-      <h1>Full-stack starter</h1>
-      <p class="sub">GitHub &rarr; Render &rarr; Supabase</p>
-    </header>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">K</span>
+        <span class="brand-text"><strong>Kingsford</strong><small>Homes &amp; Beddings</small></span>
+      </a>
+      <nav class="header-actions">
+        <button class="link-btn" id="orders-btn" hidden>My Orders</button>
+        <button class="link-btn" id="auth-btn">Sign in</button>
+        <button class="cart-btn" id="cart-btn" aria-label="Open cart">
+          Cart <span class="cart-count" id="cart-count">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
 
-    <section class="cards" aria-label="Pipeline status">
-      <div class="card">
-        <span class="label">Render</span>
-        <strong id="render-status">Checking…</strong>
-      </div>
-      <div class="card">
-        <span class="label">Supabase</span>
-        <strong id="supabase-status">Checking…</strong>
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">CURATED COMFORT</p>
+          <h1>Bedding that feels like home.</h1>
+          <p>Soft cottons, plush pillows, and layered throws — chosen for better nights and calmer mornings.</p>
+          <a class="primary-btn" href="#shop">Shop the collection</a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="pillow p1"></div>
+          <div class="pillow p2"></div>
+          <div class="bed"></div>
+          <div class="throw"></div>
+        </div>
       </div>
     </section>
 
-    <section class="panel">
-      <h2>Items</h2>
-      <p class="hint" id="table-hint" hidden></p>
-      <form id="item-form">
-        <input id="item-title" type="text" maxlength="200" placeholder="Add something to save in Supabase" required />
-        <button type="submit">Add</button>
-      </form>
-      <ul id="item-list" class="list"></ul>
+    <section class="container shop" id="shop">
+      <div class="shop-head">
+        <div>
+          <p class="eyebrow">THE COLLECTION</p>
+          <h2>Shop homes &amp; beddings</h2>
+        </div>
+        <input id="search" class="search" type="search" placeholder="Search products…" />
+      </div>
+      <div class="categories" id="categories"></div>
+      <p class="notice" id="catalog-notice" hidden></p>
+      <div class="product-grid" id="product-grid"></div>
     </section>
-
-    <footer>
-      <a href="/status">/status</a>
-      <a href="/health">/health</a>
-      <a href="/supabase">/supabase</a>
-    </footer>
   </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; Kingsford Homes &amp; Beddings</span>
+      <span class="footer-links">
+        <a href="/status">Status</a>
+        <a href="/health">Health</a>
+        <a href="/supabase">Database</a>
+      </span>
+    </div>
+  </footer>
+
+  <!-- Cart drawer -->
+  <div class="overlay" id="cart-overlay" hidden></div>
+  <aside class="drawer" id="cart-drawer" hidden aria-label="Shopping cart">
+    <div class="drawer-head">
+      <h3>Your cart</h3>
+      <button class="icon-btn" data-close="cart">&times;</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="drawer-foot">
+      <div class="subtotal"><span>Subtotal</span><strong id="cart-subtotal">GH₵0.00</strong></div>
+      <button class="primary-btn full" id="checkout-btn">Proceed to checkout</button>
+      <p class="fineprint">Demo checkout — no real payment is charged.</p>
+    </div>
+  </aside>
+
+  <!-- Auth modal -->
+  <div class="modal-wrap" id="auth-modal" hidden>
+    <div class="modal" role="dialog" aria-label="Account">
+      <div class="modal-head">
+        <h3 id="auth-title">Welcome back</h3>
+        <button class="icon-btn" data-close="auth">&times;</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-auth-tab="login">Sign in</button>
+        <button class="tab" data-auth-tab="signup">Create account</button>
+      </div>
+      <form id="auth-form">
+        <label>Email<input id="auth-email" type="email" required autocomplete="email" /></label>
+        <label>Password<input id="auth-password" type="password" minlength="6" required autocomplete="current-password" /></label>
+        <p class="form-error" id="auth-error" hidden></p>
+        <button class="primary-btn full" type="submit" id="auth-submit">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Checkout modal -->
+  <div class="modal-wrap" id="checkout-modal" hidden>
+    <div class="modal" role="dialog" aria-label="Checkout">
+      <div class="modal-head">
+        <h3>Checkout</h3>
+        <button class="icon-btn" data-close="checkout">&times;</button>
+      </div>
+      <p class="demo-banner">Demo payment mode — no real charge will be made. Order is saved to Supabase.</p>
+      <form id="checkout-form">
+        <label>Full name<input id="co-name" type="text" required /></label>
+        <label>Phone<input id="co-phone" type="tel" required placeholder="024 000 0000" /></label>
+        <label>Delivery address<textarea id="co-address" rows="2" required></textarea></label>
+        <fieldset class="pay-methods">
+          <legend>Payment method</legend>
+          <label class="radio"><input type="radio" name="paymethod" value="card" checked /> Card (demo)</label>
+          <label class="radio"><input type="radio" name="paymethod" value="momo" /> Mobile Money (demo)</label>
+        </fieldset>
+        <div id="pay-card">
+          <label>Card number<input id="co-card" type="text" inputmode="numeric" placeholder="4242 4242 4242 4242" /></label>
+          <div class="row-2">
+            <label>Expiry<input id="co-exp" type="text" placeholder="12/28" /></label>
+            <label>CVC<input id="co-cvc" type="text" placeholder="123" /></label>
+          </div>
+        </div>
+        <div id="pay-momo" hidden>
+          <label>Mobile Money number<input id="co-momo" type="tel" placeholder="024 000 0000" /></label>
+        </div>
+        <div class="checkout-total"><span>Total to pay</span><strong id="co-total">GH₵0.00</strong></div>
+        <p class="form-error" id="checkout-error" hidden></p>
+        <button class="primary-btn full" type="submit" id="co-submit">Pay &amp; place order</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Orders modal -->
+  <div class="modal-wrap" id="orders-modal" hidden>
+    <div class="modal wide" role="dialog" aria-label="My orders">
+      <div class="modal-head">
+        <h3>My orders</h3>
+        <button class="icon-btn" data-close="orders">&times;</button>
+      </div>
+      <div id="orders-list" class="orders-list"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
   <script src="/app.js"></script>
 </body>
 </html>
