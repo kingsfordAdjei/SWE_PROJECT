@@ -11,6 +11,10 @@ const state = {
   search: '',
   authMode: 'login',
   afterAuth: null,
+  isAdmin: false,
+  detailProduct: null,
+  detailSize: '',
+  detailColor: '',
   config: { currency: 'GHS', symbol: 'GH₵', deliveryFee: 25, freeDeliveryFrom: 500, paymentMode: 'demo' }
 };
 
@@ -70,7 +74,8 @@ function show(el, visible) {
 }
 
 function closeAll() {
-  ['cart-overlay', 'cart-drawer', 'auth-modal', 'checkout-modal', 'orders-modal', 'receipt-modal']
+  ['cart-overlay', 'cart-drawer', 'auth-modal', 'checkout-modal', 'orders-modal',
+   'receipt-modal', 'detail-modal', 'admin-modal']
     .forEach((id) => show($(id), false));
 }
 
@@ -109,6 +114,7 @@ function updateAuthUI() {
   const signedIn = Boolean(state.token && state.user);
   $('auth-btn').textContent = signedIn ? 'Sign out' : 'Sign in';
   show($('orders-btn'), signedIn);
+  show($('admin-btn'), signedIn && state.isAdmin);
 }
 
 function updatePaymentUI() {
@@ -131,9 +137,11 @@ async function restoreSession() {
   const r = await api('/api/auth/me');
   if (r.ok && r.data.user) {
     state.user = r.data.user;
+    state.isAdmin = Boolean(r.data.isAdmin);
   } else {
     state.token = '';
     state.user = null;
+    state.isAdmin = false;
     localStorage.removeItem(TOKEN_KEY);
   }
   updateAuthUI();
@@ -200,9 +208,10 @@ function renderProducts() {
     card.dataset.cat = p.category;
 
     const art = document.createElement('div');
-    art.className = 'product-art';
+    art.className = 'product-art clickable';
     art.textContent = artByCategory[p.category] || '🏠';
-    art.setAttribute('aria-hidden', 'true');
+    art.title = 'View details';
+    art.addEventListener('click', () => openDetail(p));
 
     const body = document.createElement('div');
     body.className = 'product-body';
@@ -212,8 +221,9 @@ function renderProducts() {
     tag.textContent = p.category;
 
     const name = document.createElement('div');
-    name.className = 'product-name';
+    name.className = 'product-name clickable';
     name.textContent = p.name;
+    name.addEventListener('click', () => openDetail(p));
 
     const desc = document.createElement('p');
     desc.className = 'product-desc';
@@ -454,6 +464,7 @@ async function submitAuth(e) {
   state.token = r.data.access_token;
   state.user = r.data.user || { email };
   localStorage.setItem(TOKEN_KEY, state.token);
+  await restoreSession();
   updateAuthUI();
   $('auth-password').value = '';
   toast('Signed in as ' + (state.user.email || email));
@@ -536,7 +547,8 @@ function renderOrderCard(o) {
 
   const feeLine = document.createElement('p');
   feeLine.className = 'order-meta';
-  feeLine.textContent = `Delivery: ${Number(o.delivery_fee) === 0 ? 'Free' : money(o.delivery_fee)}`;
+  feeLine.textContent = `Delivery: ${Number(o.delivery_fee) === 0 ? 'Free' : money(o.delivery_fee)}` +
+    (o.fulfillment_status ? ` · Fulfilment: ${o.fulfillment_status}` : '');
 
   card.append(head, meta, ul, feeLine);
   return card;
@@ -601,15 +613,223 @@ async function handlePaymentReturn() {
   }
 }
 
+function openDetail(product) {
+  closeAll();
+  state.detailProduct = product;
+  state.detailSize = splitOptions(product.sizes)[0] || '';
+  state.detailColor = splitOptions(product.colors)[0] || '';
+  $('detail-title').textContent = product.name;
+  $('detail-art').textContent = artByCategory[product.category] || '🏠';
+  $('detail-tag').textContent = product.category;
+  $('detail-desc').textContent = product.description || '';
+  $('detail-price').textContent = money(product.price);
+  $('detail-stock').textContent = product.stock > 0 ? `${product.stock} in stock` : 'Sold out';
+  $('detail-add-btn').disabled = Number(product.stock) <= 0;
+
+  const options = $('detail-options');
+  options.innerHTML = '';
+  const sizes = splitOptions(product.sizes);
+  const colors = splitOptions(product.colors);
+  if (sizes.length) {
+    const label = document.createElement('label');
+    label.className = 'option-label';
+    label.textContent = 'Size';
+    const select = document.createElement('select');
+    sizes.forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', () => { state.detailSize = select.value; });
+    label.appendChild(select);
+    options.appendChild(label);
+  }
+  if (colors.length) {
+    const label = document.createElement('label');
+    label.className = 'option-label';
+    label.textContent = 'Colour';
+    const select = document.createElement('select');
+    colors.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', () => { state.detailColor = select.value; });
+    label.appendChild(select);
+    options.appendChild(label);
+  }
+  show($('detail-modal'), true);
+}
+
+async function openAdmin(tab = 'products') {
+  if (!state.isAdmin) return;
+  closeAll();
+  setAdminTab(tab);
+  show($('admin-modal'), true);
+  if (tab === 'products') await loadAdminProducts();
+  else await loadAdminOrders();
+}
+
+function setAdminTab(tab) {
+  document.querySelectorAll('[data-admin-tab]').forEach((t) => {
+    t.classList.toggle('active', t.dataset.adminTab === tab);
+  });
+  show($('admin-products'), tab === 'products');
+  show($('admin-orders'), tab === 'orders');
+}
+
+function resetAdminForm() {
+  $('admin-product-form').reset();
+  $('ap-id').value = '';
+  $('admin-form-title').textContent = 'Add a product';
+  $('ap-submit').textContent = 'Save product';
+  show($('ap-cancel'), false);
+  show($('ap-error'), false);
+}
+
+async function loadAdminProducts() {
+  const r = await api('/api/admin/products');
+  const box = $('admin-product-list');
+  if (!r.ok) { box.textContent = r.data.error || 'Could not load products'; return; }
+  box.innerHTML = '';
+  const products = r.data.products || [];
+  if (!products.length) { box.innerHTML = '<p class="cart-empty">No products yet.</p>'; return; }
+  for (const p of products) {
+    const row = document.createElement('div');
+    row.className = 'admin-row';
+    const info = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = p.name;
+    const meta = document.createElement('small');
+    meta.textContent = `${p.category} · ${money(p.price)} · ${p.stock} in stock`;
+    info.append(title, meta);
+    const actions = document.createElement('div');
+    actions.className = 'admin-actions';
+    const edit = document.createElement('button');
+    edit.textContent = 'Edit';
+    edit.addEventListener('click', () => {
+      $('ap-id').value = p.id;
+      $('ap-name').value = p.name;
+      $('ap-category').value = p.category;
+      $('ap-description').value = p.description || '';
+      $('ap-price').value = p.price;
+      $('ap-stock').value = p.stock;
+      $('ap-sizes').value = p.sizes || '';
+      $('ap-colors').value = p.colors || '';
+      $('admin-form-title').textContent = 'Edit product';
+      $('ap-submit').textContent = 'Update product';
+      show($('ap-cancel'), true);
+      $('admin-product-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    const del = document.createElement('button');
+    del.className = 'danger-btn';
+    del.textContent = 'Delete';
+    del.addEventListener('click', async () => {
+      if (!confirm('Delete "' + p.name + '"? Existing order receipts keep their item details.')) return;
+      const d = await api('/api/admin/products/' + encodeURIComponent(p.id), { method: 'DELETE' });
+      if (!d.ok) toast(d.data.error || 'Could not delete product');
+      else { toast('Product deleted'); await Promise.all([loadAdminProducts(), loadProducts()]); }
+    });
+    actions.append(edit, del);
+    row.append(info, actions);
+    box.appendChild(row);
+  }
+}
+
+async function submitAdminProduct(e) {
+  e.preventDefault();
+  const err = $('ap-error');
+  show(err, false);
+  const id = $('ap-id').value;
+  const body = {
+    name: $('ap-name').value,
+    category: $('ap-category').value,
+    description: $('ap-description').value,
+    price: $('ap-price').value,
+    stock: $('ap-stock').value,
+    sizes: $('ap-sizes').value,
+    colors: $('ap-colors').value
+  };
+  const r = await api(id ? '/api/admin/products/' + encodeURIComponent(id) : '/api/admin/products', {
+    method: id ? 'PATCH' : 'POST',
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) {
+    err.textContent = r.data.error || 'Could not save product';
+    show(err, true);
+    return;
+  }
+  toast(id ? 'Product updated' : 'Product added');
+  resetAdminForm();
+  await Promise.all([loadAdminProducts(), loadProducts()]);
+}
+
+async function loadAdminOrders() {
+  const box = $('admin-order-list');
+  box.innerHTML = '<p class="cart-empty">Loading orders…</p>';
+  const r = await api('/api/admin/orders');
+  if (!r.ok) { box.textContent = r.data.error || 'Could not load orders'; return; }
+  box.innerHTML = '';
+  const orders = r.data.orders || [];
+  if (!orders.length) { box.innerHTML = '<p class="cart-empty">No orders yet.</p>'; return; }
+  for (const o of orders) {
+    const card = renderOrderCard(o);
+    const ctrl = document.createElement('div');
+    ctrl.className = 'admin-order-ctrl';
+    const label = document.createElement('label');
+    label.className = 'option-label';
+    label.textContent = 'Fulfilment';
+    const select = document.createElement('select');
+    ['processing', 'packed', 'shipped', 'delivered', 'cancelled'].forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      if (s === o.fulfillment_status) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', async () => {
+      const u = await api('/api/admin/orders/' + encodeURIComponent(o.id), {
+        method: 'PATCH',
+        body: JSON.stringify({ fulfillment_status: select.value })
+      });
+      if (!u.ok) toast(u.data.error || 'Could not update order');
+      else toast('Order status: ' + select.value);
+    });
+    label.appendChild(select);
+    ctrl.appendChild(label);
+    card.appendChild(ctrl);
+    box.appendChild(card);
+  }
+}
+
 function bindEvents() {
   $('cart-btn').addEventListener('click', openCart);
   $('checkout-btn').addEventListener('click', startCheckout);
   $('orders-btn').addEventListener('click', openOrders);
+  $('admin-btn').addEventListener('click', () => openAdmin('products'));
   $('receipt-orders-btn').addEventListener('click', openOrders);
+  $('detail-add-btn').addEventListener('click', () => {
+    if (state.detailProduct) {
+      addToCart(state.detailProduct, state.detailSize, state.detailColor);
+      closeAll();
+    }
+  });
+  $('admin-product-form').addEventListener('submit', submitAdminProduct);
+  $('ap-cancel').addEventListener('click', resetAdminForm);
+  document.querySelectorAll('[data-admin-tab]').forEach((t) => {
+    t.addEventListener('click', () => {
+      setAdminTab(t.dataset.adminTab);
+      if (t.dataset.adminTab === 'products') loadAdminProducts();
+      else loadAdminOrders();
+    });
+  });
   $('auth-btn').addEventListener('click', () => {
     if (state.token && state.user) {
       state.token = '';
       state.user = null;
+      state.isAdmin = false;
       localStorage.removeItem(TOKEN_KEY);
       updateAuthUI();
       toast('Signed out');

@@ -19,6 +19,7 @@ Homes and beddings B2C storefront for Ghana: email-verified customer accounts, s
    - `SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SECRET_KEY`
    - `PAYSTACK_SECRET_KEY` (test key `sk_test_...` first; when unset, checkout runs in demo mode)
+   - `ADMIN_EMAILS` (comma-separated emails allowed to use the Admin panel, e.g. `owner@example.com`)
    - Optional `APP_URL` (defaults to the incoming request origin)
 4. In Paystack Dashboard → Settings → Webhooks, add:
    `https://swe-project-1rpx.onrender.com/api/payments/webhook`
@@ -33,6 +34,7 @@ Homes and beddings B2C storefront for Ghana: email-verified customer accounts, s
 - `/api/checkout` — validates cart server-side; creates pending order and initializes Paystack transaction (or demo order if Paystack is not configured)
 - `/api/payments/callback`, `/api/payments/webhook` — verify payment, confirm order once, decrement stock
 - `/api/orders` — authenticated order history
+- `/api/admin/products` (GET/POST/PATCH/DELETE), `/api/admin/orders` (GET/PATCH) — admin-only product management and fulfilment status updates (`processing`, `packed`, `shipped`, `delivered`, `cancelled`)
 - `/health`, `/status`, `/supabase` — infrastructure checks
 - `/api/items` — original starter items endpoint (kept for compatibility)
 

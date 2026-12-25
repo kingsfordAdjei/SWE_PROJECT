@@ -36,6 +36,7 @@ create table if not exists public.orders (
 
 alter table public.orders add column if not exists subtotal numeric(10,2) not null default 0;
 alter table public.orders add column if not exists delivery_fee numeric(10,2) not null default 0;
+alter table public.orders add column if not exists fulfillment_status text not null default 'processing';
 
 create table if not exists public.order_items (
   id uuid primary key default gen_random_uuid(),

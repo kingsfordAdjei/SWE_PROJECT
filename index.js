@@ -61,6 +61,18 @@ function paystackConfigured() {
   return Boolean(paystackSecret());
 }
 
+function adminEmails() {
+  return (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isAdmin(user) {
+  if (!user || !user.email) return false;
+  return adminEmails().includes(user.email.toLowerCase());
+}
+
 function publicBaseUrl(req) {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
   const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
@@ -461,13 +473,129 @@ async function handleOrders(req, res) {
   if (!user) return;
   try {
     const r = await sbRest(
-      `/rest/v1/orders?select=id,subtotal,delivery_fee,total,status,payment_status,payment_ref,payment_method,customer_name,customer_address,created_at,order_items(id,name,unit_price,quantity,size,color)&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`
+      `/rest/v1/orders?select=id,subtotal,delivery_fee,total,status,payment_status,fulfillment_status,payment_ref,payment_method,customer_name,customer_phone,customer_address,created_at,order_items(id,name,unit_price,quantity,size,color)&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`
     );
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load orders', detail: r.body });
     return sendJson(res, 200, { orders: Array.isArray(r.body) ? r.body : [] });
   } catch (e) {
     return sendJson(res, 502, { error: String(e) });
   }
+}
+
+async function requireAdmin(req, res) {
+  const user = await requireUser(req, res);
+  if (!user) return null;
+  if (!isAdmin(user)) {
+    sendJson(res, 403, { error: 'Admin access required' });
+    return null;
+  }
+  return user;
+}
+
+function parseProductFields(body, partial = false) {
+  const fields = {};
+  if (!partial || body.name !== undefined) {
+    if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 160) return null;
+    fields.name = body.name.trim();
+  }
+  if (!partial || body.category !== undefined) {
+    if (typeof body.category !== 'string' || !body.category.trim() || body.category.trim().length > 60) return null;
+    fields.category = body.category.trim();
+  }
+  if (!partial || body.description !== undefined) {
+    fields.description = String(body.description || '').trim().slice(0, 600);
+  }
+  if (!partial || body.price !== undefined) {
+    const price = Number(body.price);
+    if (!Number.isFinite(price) || price < 0 || price > 999999) return null;
+    fields.price = Math.round(price * 100) / 100;
+  }
+  if (!partial || body.stock !== undefined) {
+    const stock = Number(body.stock);
+    if (!Number.isInteger(stock) || stock < 0 || stock > 100000) return null;
+    fields.stock = stock;
+  }
+  if (!partial || body.sizes !== undefined) fields.sizes = String(body.sizes || '').trim().slice(0, 200);
+  if (!partial || body.colors !== undefined) fields.colors = String(body.colors || '').trim().slice(0, 200);
+  return fields;
+}
+
+async function handleAdminProducts(req, res, url) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  if (req.method === 'GET') {
+    const r = await sbRest('/rest/v1/products?select=*&order=created_at.desc');
+    if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load products', detail: r.body });
+    return sendJson(res, 200, { products: Array.isArray(r.body) ? r.body : [] });
+  }
+
+  const id = url.pathname.split('/').pop();
+
+  if (req.method === 'POST') {
+    const body = await readJson(req);
+    const fields = body ? parseProductFields(body) : null;
+    if (!fields) return sendJson(res, 400, { error: 'Invalid product fields' });
+    const r = await sbRest('/rest/v1/products', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(fields)
+    });
+    if (r.status >= 400) return sendJson(res, 502, { error: 'Could not create product', detail: r.body });
+    return sendJson(res, 201, { product: Array.isArray(r.body) ? r.body[0] : r.body });
+  }
+
+  if (req.method === 'PATCH' && id !== 'products') {
+    const body = await readJson(req);
+    const fields = body ? parseProductFields(body, true) : null;
+    if (!fields || !Object.keys(fields).length) return sendJson(res, 400, { error: 'Invalid product fields' });
+    const r = await sbRest(`/rest/v1/products?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(fields)
+    });
+    if (r.status >= 400) return sendJson(res, 502, { error: 'Could not update product', detail: r.body });
+    return sendJson(res, 200, { product: Array.isArray(r.body) ? r.body[0] : r.body });
+  }
+
+  if (req.method === 'DELETE' && id !== 'products') {
+    const r = await sbRest(`/rest/v1/products?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (r.status >= 400) return sendJson(res, 502, { error: 'Could not delete product', detail: r.body });
+    return sendJson(res, 200, { deleted: true });
+  }
+
+  return sendJson(res, 405, { error: 'Method not allowed' });
+}
+
+async function handleAdminOrders(req, res, url) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const id = url.pathname.split('/').pop();
+
+  if (req.method === 'GET') {
+    const r = await sbRest(
+      '/rest/v1/orders?select=id,user_id,total,status,payment_status,fulfillment_status,payment_ref,customer_name,customer_phone,customer_address,created_at,order_items(id,name,unit_price,quantity,size,color)&order=created_at.desc&limit=100'
+    );
+    if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load orders', detail: r.body });
+    return sendJson(res, 200, { orders: Array.isArray(r.body) ? r.body : [] });
+  }
+
+  if (req.method === 'PATCH' && id !== 'orders') {
+    const body = await readJson(req);
+    const allowed = ['processing', 'packed', 'shipped', 'delivered', 'cancelled'];
+    if (!body || !allowed.includes(body.fulfillment_status)) {
+      return sendJson(res, 400, { error: 'Invalid fulfilment status' });
+    }
+    const r = await sbRest(`/rest/v1/orders?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ fulfillment_status: body.fulfillment_status })
+    });
+    if (r.status >= 400) return sendJson(res, 502, { error: 'Could not update order', detail: r.body });
+    return sendJson(res, 200, { order: Array.isArray(r.body) ? r.body[0] : r.body });
+  }
+
+  return sendJson(res, 405, { error: 'Method not allowed' });
 }
 
 async function handleApiItems(req, res) {
@@ -518,7 +646,8 @@ const server = http.createServer(async (req, res) => {
         render: 'https://swe-project-1rpx.onrender.com',
         supabaseUrl: process.env.SUPABASE_URL || null,
         supabaseConfigured: Boolean(supabaseConfig()),
-        paymentMode: paystackConfigured() ? 'paystack' : 'demo'
+        paymentMode: paystackConfigured() ? 'paystack' : 'demo',
+        adminConfigured: adminEmails().length > 0
       });
     }
 
@@ -551,13 +680,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/auth/password' && req.method === 'PUT') return handleAuth(req, res, 'password');
     if (pathname === '/api/auth/me' && req.method === 'GET') {
       const user = await requireUser(req, res);
-      if (user) return sendJson(res, 200, { user: { id: user.id, email: user.email } });
+      if (user) return sendJson(res, 200, { user: { id: user.id, email: user.email }, isAdmin: isAdmin(user) });
       return;
     }
     if (pathname === '/api/checkout' && req.method === 'POST') return handleCheckout(req, res);
     if (pathname === '/api/payments/callback' && req.method === 'GET') return handlePaymentCallback(req, res, url);
     if (pathname === '/api/payments/webhook' && req.method === 'POST') return handleWebhook(req, res);
     if (pathname === '/api/orders' && req.method === 'GET') return handleOrders(req, res);
+    if (pathname.startsWith('/api/admin/products')) return handleAdminProducts(req, res, url);
+    if (pathname.startsWith('/api/admin/orders')) return handleAdminOrders(req, res, url);
     if (pathname === '/api/items') return handleApiItems(req, res);
 
     return sendJson(res, 404, { error: 'Not found' });

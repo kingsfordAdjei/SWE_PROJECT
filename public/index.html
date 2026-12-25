@@ -15,6 +15,7 @@
         <span class="brand-text"><strong>Kingsford</strong><small>Homes &amp; Beddings</small></span>
       </a>
       <nav class="header-actions">
+        <button class="link-btn" id="admin-btn" hidden>Admin</button>
         <button class="link-btn" id="orders-btn" hidden>My Orders</button>
         <button class="link-btn" id="auth-btn">Sign in</button>
         <button class="cart-btn" id="cart-btn" aria-label="Open cart">
@@ -53,6 +54,37 @@
       <div class="categories" id="categories"></div>
       <p class="notice" id="catalog-notice" hidden></p>
       <div class="product-grid" id="product-grid"></div>
+    </section>
+
+    <section class="info-band">
+      <div class="container info-grid">
+        <div class="info-card">
+          <span class="info-icon">🛏️</span>
+          <h3>Quality you can feel</h3>
+          <p>Soft cottons, breathable linen, and thoughtfully layered bedding picked for everyday comfort.</p>
+        </div>
+        <div class="info-card">
+          <span class="info-icon">🚚</span>
+          <h3>Simple delivery</h3>
+          <p>GH₵25 flat delivery across Ghana — free on orders of GH₵500 or more.</p>
+        </div>
+        <div class="info-card">
+          <span class="info-icon">🔒</span>
+          <h3>Secure checkout</h3>
+          <p>Pay by card or Mobile Money through Paystack, with your order saved and tracked in your account.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="container how-it-works" id="how-it-works">
+      <p class="eyebrow">HOW IT WORKS</p>
+      <h2>From browsing to your bedroom</h2>
+      <ol class="steps">
+        <li><strong>Create your account</strong><span>Sign up with email and confirm it once — your details and orders stay in one place.</span></li>
+        <li><strong>Fill your cart</strong><span>Choose your size and colour, then add items to your cart as you scroll.</span></li>
+        <li><strong>Pay securely</strong><span>Enter your Ghanaian delivery details and pay with card or Mobile Money via Paystack.</span></li>
+        <li><strong>Track your order</strong><span>See payment and delivery status anytime under My Orders.</span></li>
+      </ol>
     </section>
   </main>
 
@@ -164,6 +196,67 @@
         <button class="icon-btn" data-close="orders">&times;</button>
       </div>
       <div id="orders-list" class="orders-list"></div>
+    </div>
+  </div>
+
+  <!-- Product detail modal -->
+  <div class="modal-wrap" id="detail-modal" hidden>
+    <div class="modal" role="dialog" aria-label="Product details">
+      <div class="modal-head">
+        <h3 id="detail-title">Product details</h3>
+        <button class="icon-btn" data-close="detail">&times;</button>
+      </div>
+      <div class="detail-art" id="detail-art" aria-hidden="true"></div>
+      <div class="detail-body">
+        <span class="tag" id="detail-tag"></span>
+        <p class="detail-desc" id="detail-desc"></p>
+        <div class="options" id="detail-options"></div>
+        <div class="price-row">
+          <span class="price" id="detail-price"></span>
+          <span class="stock" id="detail-stock"></span>
+        </div>
+        <button class="primary-btn full" id="detail-add-btn">Add to cart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin modal -->
+  <div class="modal-wrap" id="admin-modal" hidden>
+    <div class="modal wide" role="dialog" aria-label="Store admin">
+      <div class="modal-head">
+        <h3>Store admin</h3>
+        <button class="icon-btn" data-close="admin">&times;</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-admin-tab="products">Products</button>
+        <button class="tab" data-admin-tab="orders">Orders</button>
+      </div>
+      <div id="admin-products" class="admin-panel">
+        <form id="admin-product-form" class="admin-form">
+          <h4 id="admin-form-title">Add a product</h4>
+          <input type="hidden" id="ap-id" />
+          <div class="row-2">
+            <label>Name<input id="ap-name" type="text" required maxlength="160" /></label>
+            <label>Category<input id="ap-category" type="text" required maxlength="60" placeholder="Bedding, Pillows, Bath, Throws, Mattress" /></label>
+          </div>
+          <label>Description<textarea id="ap-description" rows="2" maxlength="600"></textarea></label>
+          <div class="row-3">
+            <label>Price (GH₵)<input id="ap-price" type="number" min="0" step="0.01" required /></label>
+            <label>Stock<input id="ap-stock" type="number" min="0" step="1" required /></label>
+            <label>Sizes (comma separated)<input id="ap-sizes" type="text" placeholder="Double,Queen,King" /></label>
+          </div>
+          <label>Colours (comma separated)<input id="ap-colors" type="text" placeholder="Ivory,Sand" /></label>
+          <div class="admin-form-actions">
+            <button class="primary-btn" type="submit" id="ap-submit">Save product</button>
+            <button class="text-btn" type="button" id="ap-cancel" hidden>Cancel edit</button>
+          </div>
+          <p class="form-error" id="ap-error" hidden></p>
+        </form>
+        <div id="admin-product-list" class="admin-list"></div>
+      </div>
+      <div id="admin-orders" class="admin-panel" hidden>
+        <div id="admin-order-list" class="admin-list"></div>
+      </div>
     </div>
   </div>
 
