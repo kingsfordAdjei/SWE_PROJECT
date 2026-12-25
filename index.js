@@ -1,14 +1,19 @@
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const port = process.env.PORT || 3000;
 const publicDir = path.join(__dirname, 'public');
+const PAYSTACK_API = 'https://api.paystack.co';
+const FREE_DELIVERY_FROM = 500;
+const DELIVERY_FEE = 25;
 
 const staticFiles = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
-  '/app.js': ['app.js', 'application/javascript; charset=utf-8']
+  '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
+  '/reset-password.html': ['reset-password.html', 'text/html; charset=utf-8']
 };
 
 function sendJson(res, status, data) {
@@ -16,10 +21,18 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function redirect(res, location) {
+  res.writeHead(302, { Location: location });
+  res.end();
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let text = '';
-    req.on('data', (chunk) => { text += chunk; });
+    req.on('data', (chunk) => {
+      text += chunk;
+      if (text.length > 1_000_000) reject(new Error('Body too large'));
+    });
     req.on('end', () => resolve(text));
     req.on('error', reject);
   });
@@ -38,6 +51,20 @@ function supabaseConfig() {
 
 function publishableKey() {
   return process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_SECRET_KEY;
+}
+
+function paystackSecret() {
+  return (process.env.PAYSTACK_SECRET_KEY || '').trim();
+}
+
+function paystackConfigured() {
+  return Boolean(paystackSecret());
+}
+
+function publicBaseUrl(req) {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  return `${proto}://${req.headers.host}`;
 }
 
 async function callApi(base, route, options = {}, headers = {}) {
@@ -64,6 +91,12 @@ async function sbAuth(route, options = {}) {
   const cfg = supabaseConfig();
   if (!cfg) throw new Error('Supabase env vars missing');
   return callApi(cfg.base, route, options, { apikey: publishableKey() });
+}
+
+async function paystack(route, options = {}) {
+  return callApi(PAYSTACK_API, route, options, {
+    Authorization: 'Bearer ' + paystackSecret()
+  });
 }
 
 function bearerToken(req) {
@@ -94,9 +127,135 @@ function describeDbError(r) {
   return null;
 }
 
+function paymentReference() {
+  const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `KHB-${Date.now().toString(36).toUpperCase()}-${rand}`;
+}
+
+function normalizePhone(phone) {
+  return String(phone || '').replace(/[\s\-()]/g, '');
+}
+
+function validGhanaPhone(phone) {
+  return /^(?:\+?233|0)\d{9}$/.test(normalizePhone(phone));
+}
+
+async function validateCart(items) {
+  const catalog = await sbRest('/rest/v1/products?select=id,name,price,stock');
+  if (catalog.status >= 400 || !Array.isArray(catalog.body)) return null;
+  const byId = new Map(catalog.body.map((p) => [p.id, p]));
+  const orderItems = [];
+  let subtotal = 0;
+
+  for (const entry of items) {
+    const qty = Number(entry.quantity);
+    const product = byId.get(entry.productId);
+    if (!product || !Number.isInteger(qty) || qty < 1 || qty > 20) {
+      return { error: 'Invalid item in cart' };
+    }
+    if (Number(product.stock) < qty) {
+      return { error: `Only ${product.stock} left of ${product.name}` };
+    }
+    const unitPrice = Number(product.price);
+    subtotal += unitPrice * qty;
+    orderItems.push({
+      product_id: product.id,
+      name: product.name,
+      unit_price: unitPrice,
+      quantity: qty,
+      size: entry.size ? String(entry.size).slice(0, 40) : '',
+      color: entry.color ? String(entry.color).slice(0, 40) : '',
+      stock: Number(product.stock)
+    });
+  }
+  subtotal = Math.round(subtotal * 100) / 100;
+  const deliveryFee = subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
+  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+  return { orderItems, subtotal, deliveryFee, total };
+}
+
+async function insertOrderItems(orderId, orderItems) {
+  return sbRest('/rest/v1/order_items', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(orderItems.map((it) => ({
+      order_id: orderId,
+      product_id: it.product_id,
+      name: it.name,
+      unit_price: it.unit_price,
+      quantity: it.quantity,
+      size: it.size,
+      color: it.color
+    })))
+  });
+}
+
+async function decrementStock(orderItems) {
+  for (const it of orderItems) {
+    await sbRest(`/rest/v1/products?id=eq.${encodeURIComponent(it.product_id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ stock: Math.max(0, it.stock - it.quantity) })
+    });
+  }
+}
+
+async function finalizePaidOrder(reference, paidAmountPesewas) {
+  const ref = encodeURIComponent(reference);
+  const lookup = await sbRest(`/rest/v1/orders?select=id,total,payment_status&payment_ref=eq.${ref}`);
+  if (lookup.status >= 400 || !Array.isArray(lookup.body) || !lookup.body[0]) {
+    return { ok: false, error: 'Order not found for reference' };
+  }
+  const order = lookup.body[0];
+  const expectedPesewas = Math.round(Number(order.total) * 100);
+  if (paidAmountPesewas != null && Number(paidAmountPesewas) !== expectedPesewas) {
+    await sbRest(`/rest/v1/orders?id=eq.${encodeURIComponent(order.id)}&payment_status=eq.pending`, {
+      method: 'PATCH',
+      body: JSON.stringify({ payment_status: 'failed', status: 'cancelled' })
+    });
+    return { ok: false, error: 'Payment amount does not match order total' };
+  }
+
+  // Conditional claim makes webhook + callback + retries idempotent.
+  const claim = await sbRest(`/rest/v1/orders?id=eq.${encodeURIComponent(order.id)}&payment_status=eq.pending`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ status: 'confirmed', payment_status: 'paid' })
+  });
+  if (claim.status >= 400) return { ok: false, error: 'Could not confirm order' };
+  if (!Array.isArray(claim.body) || !claim.body.length) return { ok: true, alreadyFinalized: true, order };
+
+  await sbRest('/rest/v1/payments', {
+    method: 'POST',
+    body: JSON.stringify({
+      order_id: order.id,
+      gateway: 'paystack',
+      amount: Number(order.total),
+      currency: 'GHS',
+      status: 'paid',
+      gateway_ref: reference,
+      verified_at: new Date().toISOString()
+    })
+  });
+
+  const items = await sbRest(`/rest/v1/order_items?select=product_id,quantity&order_id=eq.${encodeURIComponent(order.id)}`);
+  const productStock = await sbRest('/rest/v1/products?select=id,stock');
+  if (Array.isArray(items.body) && Array.isArray(productStock.body)) {
+    const stockById = new Map(productStock.body.map((p) => [p.id, Number(p.stock)]));
+    const toDecrement = items.body
+      .filter((it) => it.product_id && stockById.has(it.product_id))
+      .map((it) => ({
+        product_id: it.product_id,
+        quantity: Number(it.quantity),
+        stock: stockById.get(it.product_id)
+      }));
+    await decrementStock(toDecrement);
+  }
+  return { ok: true, order };
+}
+
 async function handleProducts(req, res) {
   try {
-    const r = await sbRest('/rest/v1/products?select=id,name,category,description,price,stock&order=created_at.desc');
+    const r = await sbRest('/rest/v1/products?select=id,name,category,description,price,stock,sizes,colors&order=created_at.desc');
     const missing = describeDbError(r);
     if (missing) return sendJson(res, 200, { products: [], ...missing });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load products', detail: r.body });
@@ -109,14 +268,52 @@ async function handleProducts(req, res) {
 
 async function handleAuth(req, res, action) {
   const body = await readJson(req);
-  if (!body || typeof body.email !== 'string' || typeof body.password !== 'string' ||
-      !body.email.includes('@') || body.password.length < 6) {
+  if (!body || typeof body.email !== 'string' || !body.email.includes('@')) {
+    return sendJson(res, 400, { error: 'Valid email required' });
+  }
+  const email = body.email.trim();
+
+  if (action === 'recover') {
+    try {
+      const r = await sbAuth('/auth/v1/recover', {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      });
+      if (r.status >= 400) {
+        return sendJson(res, r.status, { error: (r.body && (r.body.msg || r.body.message)) || 'Could not send reset email' });
+      }
+      return sendJson(res, 200, { sent: true });
+    } catch (e) {
+      return sendJson(res, 502, { error: String(e) });
+    }
+  }
+
+  if (action === 'password') {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    if (typeof body.password !== 'string' || body.password.length < 6) {
+      return sendJson(res, 400, { error: 'Password must be at least 6 characters' });
+    }
+    const token = bearerToken(req);
+    const r = await sbAuth('/auth/v1/user', {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ password: body.password })
+    });
+    if (r.status >= 400) return sendJson(res, r.status, { error: (r.body && (r.body.msg || r.body.message)) || 'Could not update password' });
+    return sendJson(res, 200, { updated: true });
+  }
+
+  if (typeof body.password !== 'string' || body.password.length < 6) {
     return sendJson(res, 400, { error: 'Valid email and password (6+ characters) required' });
   }
 
   const route = action === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
   try {
-    const r = await sbAuth(route, { method: 'POST', body: JSON.stringify({ email: body.email.trim(), password: body.password }) });
+    const r = await sbAuth(route, {
+      method: 'POST',
+      body: JSON.stringify({ email, password: body.password })
+    });
     if (r.status >= 400) {
       return sendJson(res, r.status, { error: (r.body && (r.body.msg || r.body.message)) || 'Authentication failed' });
     }
@@ -139,81 +336,124 @@ async function handleCheckout(req, res) {
     return sendJson(res, 400, { error: 'Cart is empty or invalid' });
   }
   const customer = body.customer || {};
-  if (!customer.name || !customer.phone || !customer.address) {
-    return sendJson(res, 400, { error: 'Delivery name, phone, and address are required' });
+  if (!customer.name || String(customer.name).trim().length < 2 || !customer.address || String(customer.address).trim().length < 8) {
+    return sendJson(res, 400, { error: 'Delivery name and full address are required' });
+  }
+  if (!validGhanaPhone(customer.phone)) {
+    return sendJson(res, 400, { error: 'Enter a valid Ghanaian phone number (e.g. 0241234567 or +233241234567)' });
   }
 
   try {
-    const catalog = await sbRest('/rest/v1/products?select=id,name,price,stock');
-    if (catalog.status >= 400 || !Array.isArray(catalog.body)) {
-      return sendJson(res, 502, { error: 'Could not load catalog for checkout' });
-    }
-    const byId = new Map(catalog.body.map((p) => [p.id, p]));
-    const orderItems = [];
-    let total = 0;
+    const validated = await validateCart(body.items);
+    if (!validated) return sendJson(res, 502, { error: 'Could not load catalog for checkout' });
+    if (validated.error) return sendJson(res, 400, { error: validated.error });
 
-    for (const entry of body.items) {
-      const qty = Number(entry.quantity);
-      const product = byId.get(entry.productId);
-      if (!product || !Number.isInteger(qty) || qty < 1 || qty > 20) {
-        return sendJson(res, 400, { error: 'Invalid item in cart' });
-      }
-      if (product.stock < qty) {
-        return sendJson(res, 400, { error: `Only ${product.stock} left of ${product.name}` });
-      }
-      const unitPrice = Number(product.price);
-      total += unitPrice * qty;
-      orderItems.push({
-        product_id: product.id,
-        name: product.name,
-        unit_price: unitPrice,
-        quantity: qty
-      });
-    }
-    total = Math.round(total * 100) / 100;
+    const orderData = {
+      user_id: user.id,
+      subtotal: validated.subtotal,
+      delivery_fee: validated.deliveryFee,
+      total: validated.total,
+      status: paystackConfigured() ? 'pending' : 'confirmed',
+      payment_status: paystackConfigured() ? 'pending' : 'paid_demo',
+      payment_ref: paymentReference(),
+      payment_method: paystackConfigured() ? 'paystack' : (body.paymentMethod || 'card'),
+      customer_name: String(customer.name).slice(0, 120),
+      customer_phone: normalizePhone(customer.phone).slice(0, 40),
+      customer_address: String(customer.address).slice(0, 300)
+    };
 
-    const paymentRef = 'DEMO-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
     const orderInsert = await sbRest('/rest/v1/orders', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({
-        user_id: user.id,
-        total,
-        status: 'confirmed',
-        payment_status: 'paid_demo',
-        payment_ref: paymentRef,
-        payment_method: body.paymentMethod || 'card',
-        customer_name: String(customer.name).slice(0, 120),
-        customer_phone: String(customer.phone).slice(0, 40),
-        customer_address: String(customer.address).slice(0, 300)
-      })
+      body: JSON.stringify(orderData)
     });
     if (orderInsert.status >= 400 || !Array.isArray(orderInsert.body) || !orderInsert.body[0]) {
       return sendJson(res, 502, { error: 'Could not create order', detail: orderInsert.body });
     }
     const order = orderInsert.body[0];
 
-    const itemsInsert = await sbRest('/rest/v1/order_items', {
-      method: 'POST',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify(orderItems.map((it) => ({ ...it, order_id: order.id })))
-    });
+    const itemsInsert = await insertOrderItems(order.id, validated.orderItems);
     if (itemsInsert.status >= 400) {
+      await sbRest(`/rest/v1/orders?id=eq.${encodeURIComponent(order.id)}`, { method: 'DELETE' });
       return sendJson(res, 502, { error: 'Could not save order items', detail: itemsInsert.body });
     }
 
-    for (const it of orderItems) {
-      const product = byId.get(it.product_id);
-      await sbRest(`/rest/v1/products?id=eq.${encodeURIComponent(it.product_id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ stock: Math.max(0, Number(product.stock) - it.quantity) })
-      });
+    if (!paystackConfigured()) {
+      await decrementStock(validated.orderItems);
+      return sendJson(res, 201, { mode: 'demo', order, items: itemsInsert.body });
     }
 
-    return sendJson(res, 201, { order, items: itemsInsert.body });
+    const init = await paystack('/transaction/initialize', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: user.email,
+        amount: Math.round(Number(order.total) * 100),
+        currency: 'GHS',
+        reference: order.payment_ref,
+        callback_url: `${publicBaseUrl(req)}/api/payments/callback`,
+        metadata: { order_id: order.id, user_id: user.id, custom_fields: [{ display_name: 'Order Ref', variable_name: 'order_ref', value: order.payment_ref }] }
+      })
+    });
+    if (init.status >= 400 || !init.body || !init.body.status || !init.body.data?.authorization_url) {
+      await sbRest(`/rest/v1/orders?id=eq.${encodeURIComponent(order.id)}`, { method: 'DELETE' });
+      return sendJson(res, 502, { error: 'Could not start Paystack payment', detail: init.body });
+    }
+
+    return sendJson(res, 201, {
+      mode: 'paystack',
+      authorization_url: init.body.data.authorization_url,
+      reference: order.payment_ref,
+      order
+    });
   } catch (e) {
     return sendJson(res, 502, { error: String(e) });
   }
+}
+
+async function handlePaymentCallback(req, res, url) {
+  if (!paystackConfigured()) {
+    return redirect(res, '/?pay=demo');
+  }
+  const reference = url.searchParams.get('reference') || url.searchParams.get('trxref');
+  if (!reference) return redirect(res, '/?pay=failed&reason=missing_reference');
+
+  try {
+    const verify = await paystack('/transaction/verify/' + encodeURIComponent(reference));
+    const data = verify.body && verify.body.data;
+    if (verify.status === 200 && data && data.status === 'success') {
+      const result = await finalizePaidOrder(reference, data.amount);
+      return redirect(res, result.ok ? `/?pay=success&ref=${encodeURIComponent(reference)}` : '/?pay=failed&reason=verification');
+    }
+    await sbRest(`/rest/v1/orders?payment_ref=eq.${encodeURIComponent(reference)}&payment_status=eq.pending`, {
+      method: 'PATCH',
+      body: JSON.stringify({ payment_status: 'failed', status: 'cancelled' })
+    });
+    return redirect(res, '/?pay=failed&reason=not_successful');
+  } catch {
+    return redirect(res, '/?pay=pending');
+  }
+}
+
+async function handleWebhook(req, res) {
+  if (!paystackConfigured()) return sendJson(res, 200, { received: true, mode: 'demo' });
+  const raw = await readBody(req);
+  const signature = req.headers['x-paystack-signature'] || '';
+  const expected = crypto.createHmac('sha512', paystackSecret()).update(raw).digest('hex');
+  const a = Buffer.from(signature, 'hex');
+  const b = Buffer.from(expected, 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return sendJson(res, 401, { error: 'Invalid signature' });
+  }
+  let event;
+  try { event = JSON.parse(raw); } catch { return sendJson(res, 400, { error: 'Invalid JSON' }); }
+  if (event.event === 'charge.success') {
+    const data = event.data || {};
+    if (data.reference) {
+      try { await finalizePaidOrder(data.reference, data.amount); }
+      catch (e) { console.error('Webhook finalize error:', e); }
+    }
+  }
+  return sendJson(res, 200, { received: true });
 }
 
 async function handleOrders(req, res) {
@@ -221,7 +461,7 @@ async function handleOrders(req, res) {
   if (!user) return;
   try {
     const r = await sbRest(
-      `/rest/v1/orders?select=id,total,status,payment_status,payment_ref,payment_method,customer_name,customer_address,created_at,order_items(id,name,unit_price,quantity)&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`
+      `/rest/v1/orders?select=id,subtotal,delivery_fee,total,status,payment_status,payment_ref,payment_method,customer_name,customer_address,created_at,order_items(id,name,unit_price,quantity,size,color)&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`
     );
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load orders', detail: r.body });
     return sendJson(res, 200, { orders: Array.isArray(r.body) ? r.body : [] });
@@ -230,7 +470,7 @@ async function handleOrders(req, res) {
   }
 }
 
-async function handleApiItems(req, res, url) {
+async function handleApiItems(req, res) {
   if (req.method === 'GET') {
     const r = await sbRest('/rest/v1/swe_items?select=id,title,created_at&order=created_at.desc');
     const missing = describeDbError(r);
@@ -278,7 +518,17 @@ const server = http.createServer(async (req, res) => {
         render: 'https://swe-project-1rpx.onrender.com',
         supabaseUrl: process.env.SUPABASE_URL || null,
         supabaseConfigured: Boolean(supabaseConfig()),
-        paymentMode: 'demo'
+        paymentMode: paystackConfigured() ? 'paystack' : 'demo'
+      });
+    }
+
+    if (pathname === '/api/config') {
+      return sendJson(res, 200, {
+        currency: 'GHS',
+        symbol: 'GH₵',
+        deliveryFee: DELIVERY_FEE,
+        freeDeliveryFrom: FREE_DELIVERY_FROM,
+        paymentMode: paystackConfigured() ? 'paystack' : 'demo'
       });
     }
 
@@ -297,14 +547,18 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/products' && req.method === 'GET') return handleProducts(req, res);
     if (pathname === '/api/auth/signup' && req.method === 'POST') return handleAuth(req, res, 'signup');
     if (pathname === '/api/auth/login' && req.method === 'POST') return handleAuth(req, res, 'login');
+    if (pathname === '/api/auth/recover' && req.method === 'POST') return handleAuth(req, res, 'recover');
+    if (pathname === '/api/auth/password' && req.method === 'PUT') return handleAuth(req, res, 'password');
     if (pathname === '/api/auth/me' && req.method === 'GET') {
       const user = await requireUser(req, res);
       if (user) return sendJson(res, 200, { user: { id: user.id, email: user.email } });
       return;
     }
     if (pathname === '/api/checkout' && req.method === 'POST') return handleCheckout(req, res);
+    if (pathname === '/api/payments/callback' && req.method === 'GET') return handlePaymentCallback(req, res, url);
+    if (pathname === '/api/payments/webhook' && req.method === 'POST') return handleWebhook(req, res);
     if (pathname === '/api/orders' && req.method === 'GET') return handleOrders(req, res);
-    if (pathname === '/api/items') return handleApiItems(req, res, url);
+    if (pathname === '/api/items') return handleApiItems(req, res);
 
     return sendJson(res, 404, { error: 'Not found' });
   } catch (e) {

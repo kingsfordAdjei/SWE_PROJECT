@@ -1,28 +1,43 @@
 # Kingsford Homes & Beddings (SWE_PROJECT)
 
-Homes and beddings storefront with customer sign-up/sign-in, product catalog, shopping cart, order history, and demo checkout.
+Homes and beddings B2C storefront for Ghana: email-verified customer accounts, scrollable catalog, cart, Paystack checkout (card + Mobile Money, GHS), and order history.
 
 ## Stack
 - Node.js `http` server (`index.js`) serving static assets in `public/`
-- Supabase Auth (email/password) and Postgres (`products`, `orders`, `order_items`)
-- Server-side Supabase REST calls using `SUPABASE_SECRET_KEY`; the browser never sees the secret key
+- Supabase Auth (email/password + email confirmation + password reset) and Postgres (`products`, `orders`, `order_items`, `payments`)
+- Paystack hosted checkout with HMAC-SHA512 verified webhook
+- All privileged Supabase and Paystack calls run server-side; no secrets in browser code
 
 ## Setup
-1. In Supabase Dashboard → SQL Editor, run `supabase/schema_store.sql`. It creates the store tables, RLS policies, and seeds 10 sample products.
-2. Set environment variables on Render (or locally):
+1. In Supabase Dashboard → SQL Editor, run `supabase/schema_store.sql` (safe to re-run). It creates tables, RLS policies, and seeds 10 sample beddings products.
+2. In Supabase → Authentication → URL Configuration:
+   - Site URL: `https://swe-project-1rpx.onrender.com`
+   - Additional redirect URLs: `https://swe-project-1rpx.onrender.com/reset-password.html`, `https://swe-project-1rpx.onrender.com/`
+   - Enable **Confirm email**; configure SMTP (or use Supabase's built-in emails for testing).
+3. Set environment variables on Render (and in local `.env` for local runs):
    - `SUPABASE_URL`
    - `SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SECRET_KEY`
-3. `npm install && npm start` (Render uses `npm start`, port from `PORT`).
+   - `PAYSTACK_SECRET_KEY` (test key `sk_test_...` first; when unset, checkout runs in demo mode)
+   - Optional `APP_URL` (defaults to the incoming request origin)
+4. In Paystack Dashboard → Settings → Webhooks, add:
+   `https://swe-project-1rpx.onrender.com/api/payments/webhook`
+5. `npm install && npm start` (Render uses `npm start`, port from `PORT`).
 
 ## Routes
-- `/` — storefront (catalog, categories, search, cart, auth, checkout, orders)
+- `/` — storefront (catalog, categories, search, sizes/colours, cart, auth, checkout, receipts, orders)
+- `/reset-password.html` — set a new password from a recovery link
+- `/api/config` — currency, delivery fee, payment mode
 - `/api/products` — public catalog
-- `/api/auth/signup`, `/api/auth/login`, `/api/auth/me` — Supabase Auth
-- `/api/checkout` — authenticated order creation (validates prices and stock server-side)
+- `/api/auth/signup`, `/api/auth/login`, `/api/auth/me`, `/api/auth/recover`, `/api/auth/password` — Supabase Auth
+- `/api/checkout` — validates cart server-side; creates pending order and initializes Paystack transaction (or demo order if Paystack is not configured)
+- `/api/payments/callback`, `/api/payments/webhook` — verify payment, confirm order once, decrement stock
 - `/api/orders` — authenticated order history
 - `/health`, `/status`, `/supabase` — infrastructure checks
 - `/api/items` — original starter items endpoint (kept for compatibility)
 
-## Payment mode
-Checkout currently runs in **demo mode**: no real payment is charged, and each order is recorded with a `DEMO-...` reference and `payment_status = paid_demo`. To accept real payments, connect a gateway (e.g. Stripe or Paystack) in `/api/checkout` using gateway credentials stored server-side.
+## Delivery pricing
+Flat `GH₵25.00` delivery, free on orders of `GH₵500.00` or more (configured in `index.js`).
+
+## Payment safety
+Prices, quantities, and stock are verified on the server from `public.products`. Payment amount is checked against the order total before confirmation. Order confirmation is idempotent across webhook, callback, and retries; stock is decremented only once after payment succeeds.

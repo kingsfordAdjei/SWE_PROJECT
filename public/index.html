@@ -29,7 +29,7 @@
         <div class="hero-copy">
           <p class="eyebrow">CURATED COMFORT</p>
           <h1>Bedding that feels like home.</h1>
-          <p>Soft cottons, plush pillows, and layered throws — chosen for better nights and calmer mornings.</p>
+          <p>Soft cottons, plush pillows, and layered throws — chosen for better nights and calmer mornings. Free delivery over GH₵500.</p>
           <a class="primary-btn" href="#shop">Shop the collection</a>
         </div>
         <div class="hero-art" aria-hidden="true">
@@ -76,8 +76,10 @@
     <div class="cart-items" id="cart-items"></div>
     <div class="drawer-foot">
       <div class="subtotal"><span>Subtotal</span><strong id="cart-subtotal">GH₵0.00</strong></div>
+      <div class="fee-row"><span>Delivery</span><span id="cart-delivery">GH₵25.00</span></div>
+      <div class="total-row"><span>Total</span><strong id="cart-total">GH₵0.00</strong></div>
       <button class="primary-btn full" id="checkout-btn">Proceed to checkout</button>
-      <p class="fineprint">Demo checkout — no real payment is charged.</p>
+      <p class="fineprint" id="pay-note">Secure payment via Paystack (Card &amp; Mobile Money).</p>
     </div>
   </aside>
 
@@ -88,15 +90,18 @@
         <h3 id="auth-title">Welcome back</h3>
         <button class="icon-btn" data-close="auth">&times;</button>
       </div>
-      <div class="tabs">
+      <div class="tabs" id="auth-tabs">
         <button class="tab active" data-auth-tab="login">Sign in</button>
         <button class="tab" data-auth-tab="signup">Create account</button>
       </div>
       <form id="auth-form">
         <label>Email<input id="auth-email" type="email" required autocomplete="email" /></label>
-        <label>Password<input id="auth-password" type="password" minlength="6" required autocomplete="current-password" /></label>
+        <label id="auth-password-label">Password<input id="auth-password" type="password" minlength="6" required autocomplete="current-password" /></label>
+        <p class="form-hint" id="auth-hint" hidden></p>
         <p class="form-error" id="auth-error" hidden></p>
         <button class="primary-btn full" type="submit" id="auth-submit">Sign in</button>
+        <button class="text-btn" type="button" id="forgot-btn">Forgot password?</button>
+        <button class="text-btn" type="button" id="back-to-login-btn" hidden>Back to sign in</button>
       </form>
     </div>
   </div>
@@ -108,12 +113,12 @@
         <h3>Checkout</h3>
         <button class="icon-btn" data-close="checkout">&times;</button>
       </div>
-      <p class="demo-banner">Demo payment mode — no real charge will be made. Order is saved to Supabase.</p>
+      <p class="demo-banner" id="checkout-banner">Demo payment mode — no real charge will be made. Order is saved to Supabase.</p>
       <form id="checkout-form">
-        <label>Full name<input id="co-name" type="text" required /></label>
-        <label>Phone<input id="co-phone" type="tel" required placeholder="024 000 0000" /></label>
-        <label>Delivery address<textarea id="co-address" rows="2" required></textarea></label>
-        <fieldset class="pay-methods">
+        <label>Full name<input id="co-name" type="text" required autocomplete="name" /></label>
+        <label>Phone (Ghana)<input id="co-phone" type="tel" required placeholder="024 123 4567" /></label>
+        <label>Delivery address<textarea id="co-address" rows="2" required placeholder="Street, landmark, city / region"></textarea></label>
+        <fieldset class="pay-methods" id="pay-methods">
           <legend>Payment method</legend>
           <label class="radio"><input type="radio" name="paymethod" value="card" checked /> Card (demo)</label>
           <label class="radio"><input type="radio" name="paymethod" value="momo" /> Mobile Money (demo)</label>
@@ -126,12 +131,27 @@
           </div>
         </div>
         <div id="pay-momo" hidden>
-          <label>Mobile Money number<input id="co-momo" type="tel" placeholder="024 000 0000" /></label>
+          <label>Mobile Money number<input id="co-momo" type="tel" placeholder="024 123 4567" /></label>
         </div>
         <div class="checkout-total"><span>Total to pay</span><strong id="co-total">GH₵0.00</strong></div>
         <p class="form-error" id="checkout-error" hidden></p>
         <button class="primary-btn full" type="submit" id="co-submit">Pay &amp; place order</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Receipt modal -->
+  <div class="modal-wrap" id="receipt-modal" hidden>
+    <div class="modal" role="dialog" aria-label="Order confirmation">
+      <div class="modal-head">
+        <h3 id="receipt-title">Order confirmed</h3>
+        <button class="icon-btn" data-close="receipt">&times;</button>
+      </div>
+      <div class="orders-list" id="receipt-body"></div>
+      <div class="receipt-actions">
+        <button class="primary-btn full" id="receipt-orders-btn">View my orders</button>
+        <button class="text-btn" data-close="receipt">Continue shopping</button>
+      </div>
     </div>
   </div>
 
