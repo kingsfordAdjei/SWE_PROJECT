@@ -167,7 +167,7 @@ async function loadProducts() {
 }
 
 function renderCategories() {
-  const cats = ['All', ...new Set(state.products.map((p) => p.category))];
+  const cats = ['All', ...new Set([...state.products.map((p) => p.category), ...(state.category !== 'All' ? [state.category] : [])])];
   const container = $('categories');
   container.innerHTML = '';
   for (const cat of cats) {
@@ -187,6 +187,24 @@ function splitOptions(value) {
   return String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+function renderMedia(box, product) {
+  box.innerHTML = '';
+  const url = String(product.image_url || '').trim();
+  if (/^(\/images\/[a-z0-9_-]+\.(jpg|jpeg|png|webp)|https:\/\/)/i.test(url)) {
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = product.name || 'Product photo';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => {
+      box.innerHTML = '';
+      box.textContent = artByCategory[product.category] || '🏠';
+    });
+    box.appendChild(img);
+  } else {
+    box.textContent = artByCategory[product.category] || '🏠';
+  }
+}
+
 function renderProducts() {
   const grid = $('product-grid');
   grid.innerHTML = '';
@@ -202,14 +220,16 @@ function renderProducts() {
     return;
   }
 
-  for (const p of visible) {
+  for (let i = 0; i < visible.length; i++) {
+    const p = visible[i];
     const card = document.createElement('article');
     card.className = 'product';
     card.dataset.cat = p.category;
+    card.style.animationDelay = Math.min(i, 8) * 45 + 'ms';
 
     const art = document.createElement('div');
     art.className = 'product-art clickable';
-    art.textContent = artByCategory[p.category] || '🏠';
+    renderMedia(art, p);
     art.title = 'View details';
     art.addEventListener('click', () => openDetail(p));
 
@@ -619,7 +639,7 @@ function openDetail(product) {
   state.detailSize = splitOptions(product.sizes)[0] || '';
   state.detailColor = splitOptions(product.colors)[0] || '';
   $('detail-title').textContent = product.name;
-  $('detail-art').textContent = artByCategory[product.category] || '🏠';
+  renderMedia($('detail-art'), product);
   $('detail-tag').textContent = product.category;
   $('detail-desc').textContent = product.description || '';
   $('detail-price').textContent = money(product.price);
@@ -718,6 +738,7 @@ async function loadAdminProducts() {
       $('ap-stock').value = p.stock;
       $('ap-sizes').value = p.sizes || '';
       $('ap-colors').value = p.colors || '';
+      $('ap-image').value = p.image_url || '';
       $('admin-form-title').textContent = 'Edit product';
       $('ap-submit').textContent = 'Update product';
       show($('ap-cancel'), true);
@@ -750,7 +771,8 @@ async function submitAdminProduct(e) {
     price: $('ap-price').value,
     stock: $('ap-stock').value,
     sizes: $('ap-sizes').value,
-    colors: $('ap-colors').value
+    colors: $('ap-colors').value,
+    image_url: $('ap-image').value
   };
   const r = await api(id ? '/api/admin/products/' + encodeURIComponent(id) : '/api/admin/products', {
     method: id ? 'PATCH' : 'POST',
@@ -863,13 +885,41 @@ function bindEvents() {
     });
   });
 
+  document.querySelectorAll('[data-jump-category]').forEach((link) => {
+    link.addEventListener('click', () => {
+      state.category = link.dataset.jumpCategory;
+      state.search = '';
+      $('search').value = '';
+      renderCategories();
+      renderProducts();
+    });
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAll();
   });
 }
 
+function initReveal() {
+  const items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) {
+    items.forEach((el) => el.classList.add('is-visible'));
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: .12, rootMargin: '0px 0px -40px 0px' });
+  items.forEach((el) => observer.observe(el));
+}
+
 async function init() {
   bindEvents();
+  initReveal();
   updateAuthUI();
   renderCart();
   try {

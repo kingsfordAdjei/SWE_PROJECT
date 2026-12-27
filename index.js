@@ -267,7 +267,7 @@ async function finalizePaidOrder(reference, paidAmountPesewas) {
 
 async function handleProducts(req, res) {
   try {
-    const r = await sbRest('/rest/v1/products?select=id,name,category,description,price,stock,sizes,colors&order=created_at.desc');
+    const r = await sbRest('/rest/v1/products?select=id,name,category,description,price,stock,sizes,colors,image_url&order=created_at.desc');
     const missing = describeDbError(r);
     if (missing) return sendJson(res, 200, { products: [], ...missing });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load products', detail: r.body });
@@ -517,6 +517,11 @@ function parseProductFields(body, partial = false) {
   }
   if (!partial || body.sizes !== undefined) fields.sizes = String(body.sizes || '').trim().slice(0, 200);
   if (!partial || body.colors !== undefined) fields.colors = String(body.colors || '').trim().slice(0, 200);
+  if (!partial || body.image_url !== undefined) {
+    const img = String(body.image_url || '').trim().slice(0, 500);
+    if (img && !/^(\/images\/[a-z0-9_-]+\.(jpg|jpeg|png|webp)|https:\/\/)/i.test(img)) return null;
+    fields.image_url = img;
+  }
   return fields;
 }
 
@@ -625,6 +630,21 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const pathname = url.pathname;
+
+    if (pathname.startsWith('/images/')) {
+      const file = path.basename(pathname);
+      if (!/^[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(file)) {
+        return sendJson(res, 404, { error: 'Not found' });
+      }
+      const type = file.toLowerCase().endsWith('.png') ? 'image/png'
+        : file.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+      fs.readFile(path.join(publicDir, 'images', file), (err, data) => {
+        if (err) return sendJson(res, 404, { error: 'Image not found' });
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+        res.end(data);
+      });
+      return;
+    }
 
     if (staticFiles[pathname]) {
       const [file, type] = staticFiles[pathname];
