@@ -90,6 +90,10 @@ function lockStorefront() {
 function unlockStorefront() {
   show($('auth-gate'), false);
   document.body.classList.remove('auth-locked');
+  // Elements were display:none while locked, so reveal those already in view.
+  document.querySelectorAll('.reveal').forEach((el) => {
+    if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add('is-visible');
+  });
 }
 
 function openCart() {
@@ -162,12 +166,14 @@ function clearSession() {
   storeSession('', '');
   state.user = null;
   state.isAdmin = false;
+  setAuthTab('login');
   updateAuthUI();
   lockStorefront();
 }
 
 async function restoreSession() {
   if (!state.token && !state.refreshToken) {
+    setAuthTab('login');
     updateAuthUI();
     lockStorefront();
     return;
