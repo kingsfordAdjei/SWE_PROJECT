@@ -1088,14 +1088,176 @@ function bindEvents() {
     });
   });
 
+  bindJaki();
+
   const viewAll = $('view-all-collections');
   if (viewAll) viewAll.addEventListener('click', () => selectCategory('All', { scroll: 'shop' }));
   const clearFilter = $('clear-filter');
   if (clearFilter) clearFilter.addEventListener('click', () => selectCategory('All', { scroll: 'shop' }));
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAll();
+    if (e.key === 'Escape') { closeAll(); closeJakiWidget(); }
   });
+}
+
+function jakiReply(text) {
+  const t = String(text || '').toLowerCase();
+  const products = state.products || [];
+  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))];
+  const findCategory = (name) => products.filter((p) => String(p.category).toLowerCase() === name.toLowerCase());
+  const listNames = (items) => items.slice(0, 6).map((p) => p.name + ' (' + money(p.price) + ')').join(', ');
+
+  if (/(hello|hi\b|hey|good morning|good afternoon|good evening)/.test(t)) {
+    return "Hi! I'm JAKI, your Empire shopping assistant. I can help you find products, sizes, delivery info, payment options, or track your order.";
+  }
+  if (/(delivery|shipping|ship|deliver)/.test(t)) {
+    return 'Delivery is GH₵' + Number(state.config.deliveryFee || 25).toFixed(2) + " across Ghana, and it's free on orders of GH₵" + Number(state.config.freeDeliveryFrom || 500).toFixed(0) + ' or more. Add your delivery details at checkout.';
+  }
+  if (/(pay|payment|momo|mobile money|card|paystack)/.test(t)) {
+    return state.config.paymentMode === 'paystack'
+      ? 'You can pay securely with card or Mobile Money through Paystack at checkout. After payment is confirmed, your order appears under My Orders.'
+      : "Checkout is currently in demo mode (no real charge). When Paystack is enabled, you'll be able to pay securely with card or Mobile Money.";
+  }
+  if (/(order|track|status|my orders)/.test(t)) {
+    return state.user
+      ? 'To track your order, click "My Orders" at the top of the page. You\'ll see your payment and delivery status there.'
+      : 'To view your orders, please sign in first. Once signed in, click "My Orders" at the top of the page.';
+  }
+  if (/(account|sign|login|log in|register|create account)/.test(t)) {
+    return 'Use the account screen to sign in or create an account with your email. Once signed in, you can shop, checkout, and track your orders.';
+  }
+  if (/(size|sizes|colour|color|colors|colours)/.test(t)) {
+    return 'Each product shows available sizes and colours on its detail view. Click a product, choose your preferred size/colour, then add it to cart.';
+  }
+  if (/(bedsheet|bed sheet|plain sheet|sheet)/.test(t)) {
+    const items = products.filter((p) => /bedsheet|sheet/i.test((p.name || '') + ' ' + (p.category || '')));
+    return items.length ? 'For bedsheets, we have: ' + listNames(items) + '. Open the Bedsheets collection to see details and choose your size.' : 'You can browse our Bedsheets collection from the Shop section.';
+  }
+  if (/(duvet)/.test(t)) {
+    const items = products.filter((p) => /duvet/i.test((p.name || '') + ' ' + (p.category || '')));
+    return items.length ? 'Our duvet options include: ' + listNames(items) + '. Click a product to pick size and colour.' : 'We have duvet options in the Bedding collection.';
+  }
+  if (/(sleep\s*wear|pajama|pyjama|night)/.test(t)) {
+    const items = findCategory('Sleepwear');
+    return items.length ? 'Our sleepwear includes: ' + listNames(items) + '. Great for cool, restful nights.' : 'Check the Sleep Wear collection for comfortable night options.';
+  }
+  if (/(comfy|lounge|home wear|homewear)/.test(t)) {
+    const items = findCategory('Comfy Wear');
+    return items.length ? 'Our comfy wear includes: ' + listNames(items) + '. Perfect for relaxed mornings and evenings.' : 'Check the Comfy Wear collection for cosy lounge options.';
+  }
+  if (/(pillow)/.test(t)) {
+    const items = findCategory('Pillows');
+    return items.length ? 'Our pillows include: ' + listNames(items) + '.' : 'Browse the Pillows collection for supportive options.';
+  }
+  if (/(bath|towel|robe)/.test(t)) {
+    const items = findCategory('Bath');
+    return items.length ? 'Our bath items include: ' + listNames(items) + '.' : 'Browse the Bath collection for towels and robes.';
+  }
+  if (/(throw|blanket)/.test(t)) {
+    const items = findCategory('Throws');
+    return items.length ? 'Our throws include: ' + listNames(items) + '.' : 'Browse the Throws collection for warm layers.';
+  }
+  if (/(mattress)/.test(t)) {
+    const items = findCategory('Mattress');
+    return items.length ? 'We currently have: ' + listNames(items) + '.' : 'Browse the Mattress collection for supportive options.';
+  }
+  if (/(product|category|categories|collection|what do you have|sell|available|stock)/.test(t)) {
+    const summary = categories.map((c) => c + ' (' + findCategory(c).length + ')').join(', ');
+    return summary
+      ? 'We currently have: ' + summary + '. Tap a collection or ask me about a specific item like bedsheets, duvet set, sleep wear, or comfy wear.'
+      : 'You can browse our collections on the page — bedding, bedsheets, sleep wear, comfy wear and more.';
+  }
+  if (/(recommend|help|choose|suggest|best)/.test(t)) {
+    return 'Tell me what you need — for example "soft bedsheets", "a duvet set", "sleep wear", or "something comfy for home" — and I\'ll point you to the right collection.';
+  }
+  if (/(contact|support|human|person)/.test(t)) {
+    return "I'm JAKI, your on-page assistant. For order-specific help, sign in and check My Orders. For shopping help, ask me any product or delivery question here.";
+  }
+  return 'I can help with products, sizes, delivery, payment, and orders. Try asking: "What products do you have?", "How much is delivery?", or "Help me choose bedsheets".';
+}
+
+function appendJakiMessage(containerId, role, text) {
+  const box = $(containerId);
+  if (!box) return;
+  const msg = document.createElement('div');
+  msg.className = 'jaki-msg ' + (role === 'user' ? 'user' : 'bot');
+  const label = document.createElement('strong');
+  label.textContent = role === 'user' ? 'You' : 'JAKI';
+  const body = document.createElement('div');
+  body.textContent = text;
+  msg.appendChild(label);
+  msg.appendChild(body);
+  box.appendChild(msg);
+  box.scrollTop = box.scrollHeight;
+}
+
+function handleJakiSubmit(inputId, containerId) {
+  const input = $(inputId);
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  appendJakiMessage(containerId, 'user', text);
+  const answer = jakiReply(text);
+  window.setTimeout(() => appendJakiMessage(containerId, 'bot', answer), 220);
+  input.value = '';
+}
+
+function openJakiWidget() {
+  const widget = $('jaki-widget');
+  if (!widget) return;
+  widget.hidden = false;
+  const btn = $('jaki-launcher');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  const input = $('jaki-widget-input');
+  if (input) input.focus();
+}
+function closeJakiWidget() {
+  const widget = $('jaki-widget');
+  if (!widget) return;
+  widget.hidden = true;
+  const btn = $('jaki-launcher');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function toggleJakiWidget() {
+  const widget = $('jaki-widget');
+  if (!widget) return;
+  if (widget.hidden) openJakiWidget(); else closeJakiWidget();
+}
+
+function bindJaki() {
+  const welcome = "Welcome to Empire Homes & Beddings! I'm JAKI. Ask me about products, delivery, payment, or how to place your order.";
+  if ($('jaki-messages') && !$('jaki-messages').dataset.ready) {
+    appendJakiMessage('jaki-messages', 'bot', welcome);
+    $('jaki-messages').dataset.ready = '1';
+  }
+  if ($('jaki-widget-messages') && !$('jaki-widget-messages').dataset.ready) {
+    appendJakiMessage('jaki-widget-messages', 'bot', welcome);
+    $('jaki-widget-messages').dataset.ready = '1';
+  }
+
+  const form = $('jaki-form');
+  if (form) form.addEventListener('submit', (e) => { e.preventDefault(); handleJakiSubmit('jaki-input', 'jaki-messages'); });
+  const widgetForm = $('jaki-widget-form');
+  if (widgetForm) widgetForm.addEventListener('submit', (e) => { e.preventDefault(); handleJakiSubmit('jaki-widget-input', 'jaki-widget-messages'); });
+
+  document.querySelectorAll('[data-jaki-q]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const q = btn.getAttribute('data-jaki-q') || btn.textContent;
+      const input = $('jaki-input');
+      if (input) input.value = q;
+      handleJakiSubmit('jaki-input', 'jaki-messages');
+    });
+  });
+
+  const launcher = $('jaki-launcher');
+  if (launcher) launcher.addEventListener('click', toggleJakiWidget);
+  const close = $('jaki-close');
+  if (close) close.addEventListener('click', closeJakiWidget);
+
+  const nav = $('nav-jaki');
+  if (nav) nav.addEventListener('click', (e) => { e.preventDefault(); openJakiWidget(); const s = document.getElementById('jaki-ai'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  const footer = $('footer-jaki');
+  if (footer) footer.addEventListener('click', (e) => { e.preventDefault(); openJakiWidget(); const s = document.getElementById('jaki-ai'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
 function initReveal() {

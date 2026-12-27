@@ -65,10 +65,10 @@
         <span class="brand-text brand-animate"><strong>Empire</strong><small>Homes &amp; Beddings</small></span>
       </a>
       <nav class="main-nav" aria-label="Main navigation">
-        <a href="#collections">Collections</a>
+        <a href="#top">Home</a>
         <a href="#shop">Shop</a>
-        <a href="#lookbook">Lookbook</a>
-        <a href="#how-it-works">How it works</a>
+        <a href="#about">About us</a>
+        <a href="#jaki-ai" id="nav-jaki">JAKI AI</a>
       </nav>
       <nav class="header-actions">
         <button class="link-btn" id="admin-btn" hidden>Admin</button>
@@ -94,7 +94,7 @@
           <p class="hero-lead">Hand-picked Egyptian cotton, washed linen, plush pillows and layered throws — designed to make every night feel like a boutique stay.</p>
           <div class="hero-cta">
             <a class="primary-btn" href="#shop">Shop the collection</a>
-            <a class="ghost-btn" href="#lookbook">Explore the lookbook</a>
+            <a class="ghost-btn" href="#about">About Empire</a>
           </div>
           <div class="hero-trust">
             <span>🚚 Free delivery over GH₵500</span>
@@ -170,14 +170,15 @@
       </div>
     </section>
 
-    <!-- Lookbook gallery -->
-    <section class="lookbook" id="lookbook">
+    <!-- About us -->
+    <section class="lookbook about" id="about">
       <div class="container section-head reveal">
         <div>
-          <p class="eyebrow">LOOKBOOK</p>
-          <h2>Rooms that feel like you</h2>
+          <p class="eyebrow">ABOUT US</p>
+          <h2>Comfort, crafted for real homes</h2>
+          <p class="section-lead">Empire Homes &amp; Beddings brings premium bedding, bath essentials, sleepwear and comfy wear to Ghana. We focus on soft fabrics, beautiful finishes, and a simple shopping experience from browse to delivery.</p>
         </div>
-        <span class="lookbook-hint">Hover to pause · move with the moment</span>
+        <span class="lookbook-hint">Designed for better nights</span>
       </div>
       <div class="gallery-marquee" aria-label="Bedding photo gallery">
         <div class="gallery-track">
@@ -218,33 +219,65 @@
       </div>
     </section>
 
-    <!-- How it works -->
-    <section class="container how-it-works" id="how-it-works">
+    <!-- JAKI AI assistant -->
+    <section class="container jaki" id="jaki-ai">
       <div class="section-head reveal">
         <div>
-          <p class="eyebrow">HOW IT WORKS</p>
-          <h2>From browsing to your bedroom</h2>
+          <p class="eyebrow">JAKI AI</p>
+          <h2>Your shopping assistant</h2>
+          <p class="section-lead">Need help choosing bedding, checking delivery, or placing an order? JAKI is here to assist you instantly.</p>
         </div>
       </div>
-      <ol class="steps">
-        <li class="reveal"><strong>Create your account</strong><span>Sign up with email and confirm it once — your details and orders stay in one place.</span></li>
-        <li class="reveal"><strong>Fill your cart</strong><span>Choose your size and colour, then add items to your cart as you scroll.</span></li>
-        <li class="reveal"><strong>Pay securely</strong><span>Enter your Ghanaian delivery details and pay with card or Mobile Money via Paystack.</span></li>
-        <li class="reveal"><strong>Track your order</strong><span>See payment and delivery status anytime under My Orders.</span></li>
-      </ol>
+      <div class="jaki-shell reveal">
+        <div class="jaki-aside">
+          <div class="jaki-avatar">J</div>
+          <h3>Hi, I’m JAKI</h3>
+          <p>I can help you find products, understand sizes, delivery, payments, and your orders.</p>
+          <div class="jaki-suggestions" id="jaki-suggestions">
+            <button type="button" class="jaki-suggestion" data-jaki-q="What products do you have?">What products do you have?</button>
+            <button type="button" class="jaki-suggestion" data-jaki-q="How much is delivery?">How much is delivery?</button>
+            <button type="button" class="jaki-suggestion" data-jaki-q="How do I pay?">How do I pay?</button>
+            <button type="button" class="jaki-suggestion" data-jaki-q="Help me choose bedsheets">Help me choose bedsheets</button>
+          </div>
+        </div>
+        <div class="jaki-chat">
+          <div class="jaki-messages" id="jaki-messages" aria-live="polite"></div>
+          <form class="jaki-form" id="jaki-form">
+            <input id="jaki-input" type="text" placeholder="Ask JAKI for help…" aria-label="Ask JAKI for help" maxlength="300" />
+            <button class="primary-btn" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
     </section>
+
+  <!-- JAKI floating launcher -->
+  <button class="jaki-launcher" id="jaki-launcher" type="button" aria-label="Open JAKI AI assistant" aria-expanded="false">
+    <span class="jaki-launcher-dot"></span>
+    <span class="jaki-launcher-label"><strong>JAKI AI</strong><small>Need help?</small></span>
+  </button>
+  <div class="jaki-widget" id="jaki-widget" hidden>
+    <div class="jaki-widget-head">
+      <div><strong>JAKI AI</strong><span>Empire shopping assistant</span></div>
+      <button class="icon-btn" id="jaki-close" type="button" aria-label="Close JAKI">&times;</button>
+    </div>
+    <div class="jaki-messages widget" id="jaki-widget-messages" aria-live="polite"></div>
+    <form class="jaki-form widget" id="jaki-widget-form">
+      <input id="jaki-widget-input" type="text" placeholder="Ask JAKI..." aria-label="Ask JAKI" maxlength="300" />
+      <button class="primary-btn" type="submit">Send</button>
+    </form>
+  </div>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand"><strong>Empire</strong><span>Homes &amp; Beddings · Made for better nights</span></div>
       <span class="footer-links">
-        <a href="#collections">Collections</a>
+        <a href="#top">Home</a>
         <a href="#shop">Shop</a>
-        <a href="#lookbook">Lookbook</a>
+        <a href="#about">About us</a>
+        <a href="#jaki-ai" id="footer-jaki">JAKI AI</a>
         <a href="/status">Status</a>
         <a href="/health">Health</a>
-        <a href="/supabase">Database</a>
       </span>
     </div>
   </footer>
