@@ -815,7 +815,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/status') {
       return sendJson(res, 200, {
         status: 'ok',
-        service: 'Kingsford Homes & Beddings',
+        service: 'Empire Homes & Beddings',
         github: 'https://github.com/kingsfordAdjei/SWE_PROJECT',
         render: 'https://swe-project-1rpx.onrender.com',
         supabaseUrl: process.env.SUPABASE_URL || null,
@@ -874,5 +874,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Kingsford Homes & Beddings listening on port ${port}`);
+  console.log(`Empire Homes & Beddings listening on port ${port}`);
 });
