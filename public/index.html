@@ -6,9 +6,58 @@
   <title>Kingsford Homes &amp; Beddings — Softness, styled for home</title>
   <meta name="description" content="Shop luxury beddings, duvet sets, pillows, throws and bath linens in Ghana. Secure card and Mobile Money checkout via Paystack." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2323201d'/><text x='32' y='44' font-size='38' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23fff'>K</text></svg>" />
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
-<body>
+<body class="auth-locked">
+  <!-- Full-screen account gate: the storefront appears only after sign in / sign up -->
+  <div class="auth-gate" id="auth-gate">
+    <div class="gate-visual" aria-hidden="true">
+      <div class="gate-visual-bg"></div>
+      <div class="gate-visual-content">
+        <div class="brand gate-brand">
+          <span class="brand-mark">K</span>
+          <span class="brand-text"><strong>Kingsford</strong><small>Homes &amp; Beddings</small></span>
+        </div>
+        <div class="gate-visual-copy">
+          <p class="eyebrow">CURATED COMFORT FOR GHANA</p>
+          <h2>Sleep in softness.<br /><em>Wake up rested.</em></h2>
+          <p>Egyptian cotton, washed linen, plush pillows and layered throws — styled for better nights.</p>
+        </div>
+        <div class="gate-perks">
+          <span>🚚 Free delivery over GH₵500</span>
+          <span>🔒 Card &amp; Mobile Money</span>
+        </div>
+      </div>
+    </div>
+    <div class="gate-panel">
+      <div class="gate-form-wrap">
+        <p class="eyebrow">YOUR ACCOUNT</p>
+        <h2 id="auth-title">Welcome back</h2>
+        <p class="gate-subtitle" id="auth-subtitle">Sign in to browse the collection and track your orders.</p>
+        <div class="tabs" id="auth-tabs">
+          <button class="tab active" data-auth-tab="login">Sign in</button>
+          <button class="tab" data-auth-tab="signup">Create account</button>
+        </div>
+        <form id="auth-form">
+          <label>Email<input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" /></label>
+          <label id="auth-password-label">Password
+            <span class="password-field">
+              <input id="auth-password" type="password" minlength="6" required autocomplete="current-password" placeholder="At least 6 characters" />
+              <button class="show-password" type="button" id="toggle-password" aria-label="Show password">Show</button>
+            </span>
+          </label>
+          <p class="form-hint" id="auth-hint" hidden></p>
+          <p class="form-error" id="auth-error" hidden></p>
+          <button class="primary-btn full" type="submit" id="auth-submit">Sign in</button>
+          <button class="text-btn" type="button" id="resend-btn" hidden>Resend confirmation email</button>
+          <button class="text-btn" type="button" id="forgot-btn">Forgot password?</button>
+          <button class="text-btn" type="button" id="back-to-login-btn" hidden>Back to sign in</button>
+        </form>
+        <p class="gate-footnote">New here? Tap <strong>Create account</strong> to get started in seconds.</p>
+      </div>
+    </div>
+  </div>
+
   <header class="site-header" id="top">
     <div class="container header-inner">
       <a class="brand" href="#top">
@@ -223,35 +272,6 @@
     </div>
   </aside>
 
-  <!-- Auth modal -->
-  <div class="modal-wrap" id="auth-modal" hidden>
-    <div class="modal" role="dialog" aria-label="Account">
-      <div class="modal-head">
-        <h3 id="auth-title">Welcome back</h3>
-        <button class="icon-btn" data-close="auth">&times;</button>
-      </div>
-      <div class="tabs" id="auth-tabs">
-        <button class="tab active" data-auth-tab="login">Sign in</button>
-        <button class="tab" data-auth-tab="signup">Create account</button>
-      </div>
-      <form id="auth-form">
-        <label>Email<input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" /></label>
-        <label id="auth-password-label">Password
-          <span class="password-field">
-            <input id="auth-password" type="password" minlength="6" required autocomplete="current-password" placeholder="At least 6 characters" />
-            <button class="show-password" type="button" id="toggle-password" aria-label="Show password">Show</button>
-          </span>
-        </label>
-        <p class="form-hint" id="auth-hint" hidden></p>
-        <p class="form-error" id="auth-error" hidden></p>
-        <button class="primary-btn full" type="submit" id="auth-submit">Sign in</button>
-        <button class="text-btn" type="button" id="resend-btn" hidden>Resend confirmation email</button>
-        <button class="text-btn" type="button" id="forgot-btn">Forgot password?</button>
-        <button class="text-btn" type="button" id="back-to-login-btn" hidden>Back to sign in</button>
-      </form>
-    </div>
-  </div>
-
   <!-- Checkout modal -->
   <div class="modal-wrap" id="checkout-modal" hidden>
     <div class="modal" role="dialog" aria-label="Checkout">
@@ -377,6 +397,6 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

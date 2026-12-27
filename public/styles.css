@@ -166,6 +166,42 @@ a { color: var(--accent-dark); }
 .footer-links a { color: rgba(255,255,255,.75); font-size: .85rem; text-decoration: none; }
 .footer-links a:hover { color: #fff; }
 
+/* Account gate (shown before the storefront) */
+body.auth-locked { overflow: hidden; }
+body.auth-locked .site-header,
+body.auth-locked main,
+body.auth-locked .site-footer,
+body.auth-locked .overlay,
+body.auth-locked .drawer,
+body.auth-locked .modal-wrap { display: none !important; }
+.auth-gate { min-height: 100vh; display: grid; grid-template-columns: 1.05fr .95fr; background: var(--card); }
+.gate-visual { position: relative; overflow: hidden; color: #fff; min-height: 100vh; }
+.gate-visual-bg { position: absolute; inset: -4%; background: url('/images/hero.jpg') center/cover no-repeat; animation: kenBurns 22s ease-in-out infinite alternate; }
+.gate-visual::after { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(24,18,13,.62), rgba(24,18,13,.32) 45%, rgba(24,18,13,.82)); }
+.gate-visual-content { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 3rem clamp(2rem, 5vw, 4.5rem); }
+.gate-brand { color: #fff; }
+.gate-brand .brand-mark { background: rgba(255,255,255,.92); color: var(--ink); }
+.gate-brand .brand-text small { color: rgba(255,255,255,.75); }
+.gate-visual-copy { max-width: 460px; animation: fadeUp .9s both; }
+.gate-visual-copy .eyebrow { color: #e8c7a4; }
+.gate-visual-copy h2 { font-size: clamp(2.2rem, 4.2vw, 3.6rem); letter-spacing: -.03em; }
+.gate-visual-copy h2 em { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; color: #f3dfca; }
+.gate-visual-copy p { color: rgba(255,255,255,.88); margin-top: 1rem; font-size: 1rem; }
+.gate-perks { display: flex; flex-wrap: wrap; gap: 1.2rem; font-size: .84rem; color: rgba(255,255,255,.88); }
+.gate-panel { display: grid; place-items: center; padding: 2.5rem 1.5rem; }
+.gate-form-wrap { width: min(410px, 100%); animation: fadeUp .7s .1s both; }
+.gate-form-wrap .eyebrow { margin-bottom: .5rem; }
+.gate-form-wrap h2 { font-size: clamp(1.7rem, 3vw, 2.2rem); }
+.gate-subtitle { color: var(--muted); font-size: .94rem; margin: .55rem 0 1.5rem; }
+.gate-form-wrap label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 1rem; }
+.gate-form-wrap input[type="text"], .gate-form-wrap input[type="email"], .gate-form-wrap input[type="password"], .gate-form-wrap input[type="tel"] {
+  width: 100%; margin-top: .35rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 9px; font: inherit; background: #fdfcfa; color: var(--ink);
+}
+.gate-form-wrap input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(166,111,67,.15); }
+.gate-form-wrap .tabs { margin-bottom: 1.4rem; }
+.gate-form-wrap .primary-btn { margin-top: .3rem; padding: .95rem 1.4rem; }
+.gate-footnote { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 1.6rem; }
+
 /* Drawer, modals, forms */
 .overlay { position: fixed; inset: 0; background: rgba(20,15,10,.45); z-index: 30; backdrop-filter: blur(2px); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(410px, 100vw); background: #fff; z-index: 40; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(0,0,0,.18); animation: slideIn .3s ease both; }
@@ -263,6 +299,13 @@ a { color: var(--accent-dark); }
 @keyframes popIn { from { opacity: 0; transform: scale(.96) translateY(10px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 900px) {
+  body.auth-locked { overflow: auto; }
+  .auth-gate { grid-template-columns: 1fr; }
+  .gate-visual { min-height: 300px; }
+  .gate-visual-content { padding: 1.8rem 1.5rem; gap: 1.6rem; }
+  .gate-visual-copy h2 { font-size: 1.9rem; }
+  .gate-visual-copy p { font-size: .9rem; }
+  .gate-panel { padding: 2rem 1.5rem 3rem; }
   .main-nav { display: none; }
   .hero-inner { grid-template-columns: 1fr; }
   .hero-float { display: none; }

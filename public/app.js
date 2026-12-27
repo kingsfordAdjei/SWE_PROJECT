@@ -76,9 +76,20 @@ function show(el, visible) {
 }
 
 function closeAll() {
-  ['cart-overlay', 'cart-drawer', 'auth-modal', 'checkout-modal', 'orders-modal',
+  ['cart-overlay', 'cart-drawer', 'checkout-modal', 'orders-modal',
    'receipt-modal', 'detail-modal', 'admin-modal']
     .forEach((id) => show($(id), false));
+}
+
+function lockStorefront() {
+  closeAll();
+  document.body.classList.add('auth-locked');
+  show($('auth-gate'), true);
+}
+
+function unlockStorefront() {
+  show($('auth-gate'), false);
+  document.body.classList.remove('auth-locked');
 }
 
 function openCart() {
@@ -88,10 +99,9 @@ function openCart() {
 }
 
 function openAuth(mode = 'login', afterAuth = null) {
-  closeAll();
+  lockStorefront();
   state.afterAuth = afterAuth;
   setAuthTab(mode);
-  show($('auth-modal'), true);
   $('auth-email').focus();
 }
 
@@ -103,6 +113,10 @@ function setAuthTab(mode) {
     : mode === 'signup' ? 'Create your account' : 'Welcome back';
   $('auth-submit').textContent = recovering ? 'Send reset link'
     : mode === 'signup' ? 'Create account' : 'Sign in';
+  $('auth-subtitle').textContent = recovering
+    ? 'Enter your email and we’ll send you a link to set a new password.'
+    : mode === 'signup' ? 'Create your account to start shopping and tracking orders.'
+    : 'Sign in to browse the collection and track your orders.';
   show($('auth-password-label'), !recovering);
   $('auth-password').required = !recovering;
   $('auth-password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
@@ -149,11 +163,13 @@ function clearSession() {
   state.user = null;
   state.isAdmin = false;
   updateAuthUI();
+  lockStorefront();
 }
 
 async function restoreSession() {
   if (!state.token && !state.refreshToken) {
     updateAuthUI();
+    lockStorefront();
     return;
   }
   let r = state.token ? await api('/api/auth/me') : { ok: false, status: 401 };
@@ -167,17 +183,17 @@ async function restoreSession() {
       r = await api('/api/auth/me');
     } else {
       clearSession();
-      updateAuthUI();
       return;
     }
   }
   if (r.ok && r.data.user) {
     state.user = r.data.user;
     state.isAdmin = Boolean(r.data.isAdmin);
+    updateAuthUI();
+    unlockStorefront();
   } else {
     clearSession();
   }
-  updateAuthUI();
 }
 
 async function loadProducts() {
