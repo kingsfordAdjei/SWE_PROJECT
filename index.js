@@ -16,6 +16,16 @@ const staticFiles = {
   '/reset-password.html': ['reset-password.html', 'text/html; charset=utf-8']
 };
 
+// Shown when the Supabase products table has not been created yet, so the new
+// collection is still browsable. Once the schema is run, the database catalog takes over.
+const FALLBACK_PRODUCTS = [
+  { id: '11111111-1111-4111-8111-111111111111', name: 'Bedsheets', category: 'Bedsheets', description: 'Breathable sateen bedsheets with a smooth, lustrous finish and deep fitted pockets.', price: 210, stock: 40, sizes: 'Single,Double,Queen,King', colors: 'Ivory,Sage,Blush,Sand', image_url: '/images/bedsheets.jpg' },
+  { id: '11111111-1111-4111-8111-111111111112', name: 'Plain Bedsheets', category: 'Bedsheets', description: 'Minimalist plain cotton bedsheets — crisp, cool and effortless for everyday sleep.', price: 180, stock: 45, sizes: 'Single,Double,Queen,King', colors: 'White,Oat,Stone,Ivory', image_url: '/images/plain-bedsheets.jpg' },
+  { id: '11111111-1111-4111-8111-111111111113', name: 'Duvet Set', category: 'Bedding', description: 'Three-piece duvet set with matching pillowcases, stitched for lasting softness.', price: 390, stock: 28, sizes: 'Double,Queen,King', colors: 'Ivory,Sand,Clay', image_url: '/images/duvet.jpg' },
+  { id: '11111111-1111-4111-8111-111111111114', name: 'Sleep Wear', category: 'Sleepwear', description: 'Feather-soft cotton sleepwear set with a relaxed fit for cool, restful nights.', price: 165, stock: 30, sizes: 'S,M,L,XL', colors: 'Blush,Ivory,Sage', image_url: '/images/sleepwear.jpg' },
+  { id: '11111111-1111-4111-8111-111111111115', name: 'Comfy Wear', category: 'Comfy Wear', description: 'Cosy brushed-knit loungewear for slow mornings and relaxed evenings at home.', price: 195, stock: 25, sizes: 'S,M,L,XL', colors: 'Oatmeal,Caramel,Stone', image_url: '/images/comfywear.jpg' }
+];
+
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
@@ -279,7 +289,7 @@ async function handleProducts(req, res) {
   try {
     const r = await sbRest('/rest/v1/products?select=id,name,category,description,price,stock,sizes,colors,image_url&order=created_at.desc');
     const missing = describeDbError(r);
-    if (missing) return sendJson(res, 200, { products: [], ...missing });
+    if (missing) return sendJson(res, 200, { products: FALLBACK_PRODUCTS, ...missing });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load products', detail: r.body });
     return sendJson(res, 200, { products: Array.isArray(r.body) ? r.body : [], tableReady: true });
   } catch (e) {

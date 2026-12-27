@@ -22,10 +22,13 @@ const state = {
 
 const artByCategory = {
   Bedding: '🛏️',
+  Bedsheets: '🛏️',
   Pillows: '🛌',
   Bath: '🛁',
   Throws: '🧣',
-  Mattress: '🛏️'
+  Mattress: '🛏️',
+  Sleepwear: '👚',
+  'Comfy Wear': '🧥'
 };
 
 function loadCart() {
@@ -206,8 +209,12 @@ async function loadProducts() {
   const r = await api('/api/products');
   const notice = $('catalog-notice');
   if (r.data.tableReady === false) {
+    state.products = r.data.products || [];
+    renderCategories();
+    renderProducts();
+    // Show the setup hint only if there are no products to display.
     notice.textContent = r.data.hint || 'Catalog tables are not set up yet.';
-    show(notice, true);
+    show(notice, state.products.length === 0);
     return;
   }
   if (!r.ok) {

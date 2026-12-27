@@ -107,7 +107,12 @@ insert into public.products (id, name, category, description, price, stock, size
   ('11111111-1111-4111-8111-111111111107', 'Cotton Bathrobe', 'Bath', 'Soft terry robe with a tie belt and roomy pockets.', 220.00, 15, 'S,M,L,XL', 'Ivory,Charcoal', '/images/towels.jpg'),
   ('11111111-1111-4111-8111-111111111108', 'Chunky Knit Throw', 'Throws', 'Hand-finished woven throw for the foot of the bed or sofa.', 280.00, 20, 'One Size', 'Caramel,Cream', '/images/throws.jpg'),
   ('11111111-1111-4111-8111-111111111109', 'Weighted Blanket 7kg', 'Throws', 'Evenly distributed glass beads for a calming, cosy feel.', 450.00, 12, 'Single,Double', 'Grey,Sand', '/images/knit.jpg'),
-  ('11111111-1111-4111-8111-111111111110', 'Hybrid Pocket Spring Mattress', 'Mattress', 'Medium-firm support with individually wrapped springs and a pillow top.', 1850.00, 8, 'Double,Queen,King', 'White', '/images/mattress.jpg')
+  ('11111111-1111-4111-8111-111111111110', 'Hybrid Pocket Spring Mattress', 'Mattress', 'Medium-firm support with individually wrapped springs and a pillow top.', 1850.00, 8, 'Double,Queen,King', 'White', '/images/mattress.jpg'),
+  ('11111111-1111-4111-8111-111111111111', 'Bedsheets', 'Bedsheets', 'Breathable sateen bedsheets with a smooth, lustrous finish and deep fitted pockets.', 210.00, 40, 'Single,Double,Queen,King', 'Ivory,Sage,Blush,Sand', '/images/bedsheets.jpg'),
+  ('11111111-1111-4111-8111-111111111112', 'Plain Bedsheets', 'Bedsheets', 'Minimalist plain cotton bedsheets — crisp, cool and effortless for everyday sleep.', 180.00, 45, 'Single,Double,Queen,King', 'White,Oat,Stone,Ivory', '/images/plain-bedsheets.jpg'),
+  ('11111111-1111-4111-8111-111111111113', 'Duvet Set', 'Bedding', 'Three-piece duvet set with matching pillowcases, stitched for lasting softness.', 390.00, 28, 'Double,Queen,King', 'Ivory,Sand,Clay', '/images/duvet.jpg'),
+  ('11111111-1111-4111-8111-111111111114', 'Sleep Wear', 'Sleepwear', 'Feather-soft cotton sleepwear set with a relaxed fit for cool, restful nights.', 165.00, 30, 'S,M,L,XL', 'Blush,Ivory,Sage', '/images/sleepwear.jpg'),
+  ('11111111-1111-4111-8111-111111111115', 'Comfy Wear', 'Comfy Wear', 'Cosy brushed-knit loungewear for slow mornings and relaxed evenings at home.', 195.00, 25, 'S,M,L,XL', 'Oatmeal,Caramel,Stone', '/images/comfywear.jpg')
 on conflict (id) do update set
   sizes = coalesce(nullif(public.products.sizes, ''), excluded.sizes),
   colors = coalesce(nullif(public.products.colors, ''), excluded.colors),
