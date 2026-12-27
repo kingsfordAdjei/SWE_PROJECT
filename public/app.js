@@ -480,6 +480,7 @@ async function submitAuth(e) {
   e.preventDefault();
   const email = $('auth-email').value.trim().toLowerCase();
   const password = $('auth-password').value;
+  const wasSignup = state.authMode === 'signup';
   const err = $('auth-error');
   const hint = $('auth-hint');
   err.hidden = true;
@@ -495,6 +496,8 @@ async function submitAuth(e) {
     return;
   }
   $('auth-submit').disabled = true;
+  $('auth-submit').textContent = state.authMode === 'recover' ? 'Sending…'
+    : wasSignup ? 'Creating account…' : 'Signing in…';
 
   if (state.authMode === 'recover') {
     const r = await api('/api/auth/recover', {
@@ -502,6 +505,8 @@ async function submitAuth(e) {
       body: JSON.stringify({ email })
     });
     $('auth-submit').disabled = false;
+    $('auth-submit').textContent = state.authMode === 'recover' ? 'Send reset link'
+      : wasSignup ? 'Create account' : 'Sign in';
     if (!r.ok) {
       showAuthError(r.data.error || 'Could not send reset email');
       return;
@@ -511,13 +516,14 @@ async function submitAuth(e) {
     return;
   }
 
-  const wasSignup = state.authMode === 'signup';
   try {
     const r = await api(wasSignup ? '/api/auth/signup' : '/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
     $('auth-submit').disabled = false;
+    $('auth-submit').textContent = state.authMode === 'recover' ? 'Send reset link'
+      : wasSignup ? 'Create account' : 'Sign in';
 
     if (!r.ok || !r.data.access_token) {
       if (r.data.needsConfirmation) {
@@ -551,6 +557,8 @@ async function submitAuth(e) {
     else closeAll();
   } catch {
     $('auth-submit').disabled = false;
+    $('auth-submit').textContent = state.authMode === 'recover' ? 'Send reset link'
+      : wasSignup ? 'Create account' : 'Sign in';
     showAuthError('Could not reach the server. Check your connection and try again.');
   }
 }

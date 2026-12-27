@@ -784,7 +784,7 @@ const server = http.createServer(async (req, res) => {
       const [file, type] = staticFiles[pathname];
       fs.readFile(path.join(publicDir, file), (err, data) => {
         if (err) return sendJson(res, 500, { error: 'Failed to load static file' });
-        res.writeHead(200, { 'Content-Type': type });
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
         res.end(data);
       });
       return;
