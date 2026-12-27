@@ -16,12 +16,22 @@ const staticFiles = {
   '/reset-password.html': ['reset-password.html', 'text/html; charset=utf-8']
 };
 
-// Shown when the Supabase products table has not been created yet, so the new
-// collection is still browsable. Once the schema is run, the database catalog takes over.
+// Shown when the Supabase products table has not been created yet, so the store
+// is still browsable. Once schema_store.sql is run, the database catalog takes over.
 const FALLBACK_PRODUCTS = [
+  { id: '11111111-1111-4111-8111-111111111101', name: 'Egyptian Cotton Duvet Set', category: 'Bedding', description: '600-thread-count cotton duvet cover with two pillowcases in warm ivory.', price: 420, stock: 25, sizes: 'Double,Queen,King', colors: 'Ivory,Sand', image_url: '/images/duvet.jpg' },
+  { id: '11111111-1111-4111-8111-111111111102', name: 'Linen Duvet Cover', category: 'Bedding', description: 'Breathable stonewashed linen for cool, effortless nights.', price: 380, stock: 18, sizes: 'Double,Queen,King', colors: 'Oat,Clay', image_url: '/images/linen.jpg' },
+  { id: '11111111-1111-4111-8111-111111111103', name: 'Flannel Sheet Set', category: 'Bedding', description: 'Brushed cotton flannel sheets that keep you cosy all winter.', price: 240, stock: 30, sizes: 'Single,Double,Queen', colors: 'Cream,Taupe', image_url: '/images/bedroom.jpg' },
+  { id: '11111111-1111-4111-8111-111111111113', name: 'Duvet Set', category: 'Bedding', description: 'Three-piece duvet set with matching pillowcases, stitched for lasting softness.', price: 390, stock: 28, sizes: 'Double,Queen,King', colors: 'Ivory,Sand,Clay', image_url: '/images/duvet.jpg' },
   { id: '11111111-1111-4111-8111-111111111111', name: 'Bedsheets', category: 'Bedsheets', description: 'Breathable sateen bedsheets with a smooth, lustrous finish and deep fitted pockets.', price: 210, stock: 40, sizes: 'Single,Double,Queen,King', colors: 'Ivory,Sage,Blush,Sand', image_url: '/images/bedsheets.jpg' },
   { id: '11111111-1111-4111-8111-111111111112', name: 'Plain Bedsheets', category: 'Bedsheets', description: 'Minimalist plain cotton bedsheets — crisp, cool and effortless for everyday sleep.', price: 180, stock: 45, sizes: 'Single,Double,Queen,King', colors: 'White,Oat,Stone,Ivory', image_url: '/images/plain-bedsheets.jpg' },
-  { id: '11111111-1111-4111-8111-111111111113', name: 'Duvet Set', category: 'Bedding', description: 'Three-piece duvet set with matching pillowcases, stitched for lasting softness.', price: 390, stock: 28, sizes: 'Double,Queen,King', colors: 'Ivory,Sand,Clay', image_url: '/images/duvet.jpg' },
+  { id: '11111111-1111-4111-8111-111111111104', name: 'Memory Foam Pillow (Pair)', category: 'Pillows', description: 'Contouring memory foam with a removable washable bamboo cover.', price: 260, stock: 22, sizes: 'Standard,King', colors: 'White', image_url: '/images/pillows.jpg' },
+  { id: '11111111-1111-4111-8111-111111111105', name: 'Goose Down Pillow', category: 'Pillows', description: 'Plush, hotel-style loft with a soft cotton shell.', price: 310, stock: 14, sizes: 'Standard,King', colors: 'White', image_url: '/images/hero.jpg' },
+  { id: '11111111-1111-4111-8111-111111111106', name: 'Waffle Bath Towel Set', category: 'Bath', description: 'Four quick-drying waffle-weave towels in oatmeal.', price: 190, stock: 26, sizes: 'One Size', colors: 'Oatmeal,Stone', image_url: '/images/bath.jpg' },
+  { id: '11111111-1111-4111-8111-111111111107', name: 'Cotton Bathrobe', category: 'Bath', description: 'Soft terry robe with a tie belt and roomy pockets.', price: 220, stock: 15, sizes: 'S,M,L,XL', colors: 'Ivory,Charcoal', image_url: '/images/towels.jpg' },
+  { id: '11111111-1111-4111-8111-111111111108', name: 'Chunky Knit Throw', category: 'Throws', description: 'Hand-finished woven throw for the foot of the bed or sofa.', price: 280, stock: 20, sizes: 'One Size', colors: 'Caramel,Cream', image_url: '/images/throws.jpg' },
+  { id: '11111111-1111-4111-8111-111111111109', name: 'Weighted Blanket 7kg', category: 'Throws', description: 'Evenly distributed glass beads for a calming, cosy feel.', price: 450, stock: 12, sizes: 'Single,Double', colors: 'Grey,Sand', image_url: '/images/knit.jpg' },
+  { id: '11111111-1111-4111-8111-111111111110', name: 'Hybrid Pocket Spring Mattress', category: 'Mattress', description: 'Medium-firm support with individually wrapped springs and a pillow top.', price: 1850, stock: 8, sizes: 'Double,Queen,King', colors: 'White', image_url: '/images/mattress.jpg' },
   { id: '11111111-1111-4111-8111-111111111114', name: 'Sleep Wear', category: 'Sleepwear', description: 'Feather-soft cotton sleepwear set with a relaxed fit for cool, restful nights.', price: 165, stock: 30, sizes: 'S,M,L,XL', colors: 'Blush,Ivory,Sage', image_url: '/images/sleepwear.jpg' },
   { id: '11111111-1111-4111-8111-111111111115', name: 'Comfy Wear', category: 'Comfy Wear', description: 'Cosy brushed-knit loungewear for slow mornings and relaxed evenings at home.', price: 195, stock: 25, sizes: 'S,M,L,XL', colors: 'Oatmeal,Caramel,Stone', image_url: '/images/comfywear.jpg' }
 ];
