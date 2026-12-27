@@ -105,6 +105,16 @@ async function sbAuth(route, options = {}) {
   return callApi(cfg.base, route, options, { apikey: publishableKey() });
 }
 
+async function sbAdmin(route, options = {}) {
+  const url = process.env.SUPABASE_URL;
+  const secret = (process.env.SUPABASE_SECRET_KEY || '').trim();
+  if (!url || !secret) throw new Error('Supabase admin key missing');
+  return callApi(url.replace(/\/$/, ''), route, options, {
+    apikey: secret,
+    Authorization: 'Bearer ' + secret
+  });
+}
+
 async function paystack(route, options = {}) {
   return callApi(PAYSTACK_API, route, options, {
     Authorization: 'Bearer ' + paystackSecret()
@@ -278,12 +288,90 @@ async function handleProducts(req, res) {
   }
 }
 
+function supabaseMessage(body) {
+  return (body && (body.msg || body.message || body.error_description || body.error)) || '';
+}
+
+function friendlyAuthError(body, fallback) {
+  const raw = (supabaseMessage(body) + ' ' + (body && body.error_code ? body.error_code : '')).toLowerCase();
+  if (raw.includes('email not confirmed') || raw.includes('not confirmed')) {
+    return 'Your email is not confirmed yet. Use "Resend confirmation email" below, then sign in.';
+  }
+  if (raw.includes('already confirmed')) {
+    return 'Your email is already confirmed. You can sign in now.';
+  }
+  if (raw.includes('already been registered') || raw.includes('already registered') || raw.includes('already exists') || raw.includes('email_exists') || raw.includes('duplicate')) {
+    return 'An account with this email already exists. Switch to Sign in instead.';
+  }
+  if (raw.includes('invalid login credentials') || raw.includes('invalid credentials')) {
+    return 'Incorrect email or password. Check your details or create an account.';
+  }
+  if (raw.includes('is invalid')) {
+    return 'That email address can’t receive mail. Use a valid email such as Gmail or Outlook.';
+  }
+  if (raw.includes('password')) {
+    return 'Password must be at least 6 characters.';
+  }
+  if (raw.includes('rate limit') || raw.includes('too many')) {
+    return 'Too many attempts. Please wait a moment and try again.';
+  }
+  return supabaseMessage(body) || fallback;
+}
+
+function validEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && !/\s/.test(email);
+}
+
+async function signInWithPassword(email, password) {
+  return sbAuth('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: JSON.stringify({ email, password })
+  });
+}
+
 async function handleAuth(req, res, action) {
   const body = await readJson(req);
-  if (!body || typeof body.email !== 'string' || !body.email.includes('@')) {
-    return sendJson(res, 400, { error: 'Valid email required' });
+
+  if (action === 'refresh') {
+    const refreshToken = body && typeof body.refresh_token === 'string' ? body.refresh_token.trim() : '';
+    if (!refreshToken) return sendJson(res, 400, { error: 'Refresh token required' });
+    try {
+      const r = await sbAuth('/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken })
+      });
+      if (r.status >= 400 || !r.body?.access_token) {
+        return sendJson(res, 401, { error: 'Session expired — please sign in again' });
+      }
+      return sendJson(res, 200, {
+        access_token: r.body.access_token,
+        refresh_token: r.body.refresh_token || refreshToken,
+        user: r.body.user || null
+      });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Could not refresh session' });
+    }
   }
-  const email = body.email.trim();
+
+  if (!body || typeof body.email !== 'string' || !validEmail(body.email.trim())) {
+    return sendJson(res, 400, { error: 'Please enter a valid email address' });
+  }
+  const email = body.email.trim().toLowerCase();
+
+  if (action === 'resend') {
+    try {
+      const r = await sbAuth('/auth/v1/resend', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'signup', email })
+      });
+      if (r.status >= 400) {
+        return sendJson(res, r.status, { error: friendlyAuthError(r.body, 'Could not resend confirmation email') });
+      }
+      return sendJson(res, 200, { sent: true });
+    } catch {
+      return sendJson(res, 502, { error: 'Could not resend confirmation email' });
+    }
+  }
 
   if (action === 'recover') {
     try {
@@ -292,11 +380,11 @@ async function handleAuth(req, res, action) {
         body: JSON.stringify({ email })
       });
       if (r.status >= 400) {
-        return sendJson(res, r.status, { error: (r.body && (r.body.msg || r.body.message)) || 'Could not send reset email' });
+        return sendJson(res, r.status, { error: friendlyAuthError(r.body, 'Could not send reset email') });
       }
       return sendJson(res, 200, { sent: true });
-    } catch (e) {
-      return sendJson(res, 502, { error: String(e) });
+    } catch {
+      return sendJson(res, 502, { error: 'Could not send reset email' });
     }
   }
 
@@ -312,30 +400,76 @@ async function handleAuth(req, res, action) {
       headers: { Authorization: 'Bearer ' + token },
       body: JSON.stringify({ password: body.password })
     });
-    if (r.status >= 400) return sendJson(res, r.status, { error: (r.body && (r.body.msg || r.body.message)) || 'Could not update password' });
+    if (r.status >= 400) return sendJson(res, r.status, { error: friendlyAuthError(r.body, 'Could not update password') });
     return sendJson(res, 200, { updated: true });
   }
 
   if (typeof body.password !== 'string' || body.password.length < 6) {
-    return sendJson(res, 400, { error: 'Valid email and password (6+ characters) required' });
+    return sendJson(res, 400, { error: 'Password must be at least 6 characters' });
   }
 
-  const route = action === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
   try {
-    const r = await sbAuth(route, {
-      method: 'POST',
-      body: JSON.stringify({ email, password: body.password })
-    });
+    if (action === 'signup') {
+      // Create the account immediately with a confirmed email when the server has
+      // the Supabase secret key, so customers can sign in without waiting on
+      // Supabase's rate-limited built-in confirmation email.
+      if ((process.env.SUPABASE_SECRET_KEY || '').trim()) {
+        const created = await sbAdmin('/auth/v1/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({ email, password: body.password, email_confirm: true })
+        });
+        if (created.status >= 200 && created.status < 300 && created.body?.id) {
+          const session = await signInWithPassword(email, body.password);
+          if (session.status === 200 && session.body?.access_token) {
+            return sendJson(res, 200, {
+              user: session.body.user || created.body,
+              access_token: session.body.access_token,
+              refresh_token: session.body.refresh_token || ''
+            });
+          }
+          return sendJson(res, 200, { user: created.body, needsConfirmation: true });
+        }
+        const msg = (supabaseMessage(created.body) + ' ' + (created.body && created.body.error_code ? created.body.error_code : '')).toLowerCase();
+        if (msg.includes('already been registered') || msg.includes('already registered') || msg.includes('already exists') || msg.includes('email_exists') || msg.includes('duplicate')) {
+          return sendJson(res, 409, { error: friendlyAuthError(created.body, 'Account already exists') });
+        }
+        if (created.status !== 401 && created.status !== 403) {
+          return sendJson(res, created.status >= 400 ? created.status : 502, {
+            error: friendlyAuthError(created.body, 'Could not create account')
+          });
+        }
+      }
+
+      const r = await sbAuth('/auth/v1/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email, password: body.password })
+      });
+      if (r.status >= 400) {
+        return sendJson(res, r.status, { error: friendlyAuthError(r.body, 'Could not create account') });
+      }
+      return sendJson(res, 200, {
+        user: r.body.user || null,
+        access_token: r.body.access_token || null,
+        refresh_token: r.body.refresh_token || '',
+        needsConfirmation: !r.body.access_token
+      });
+    }
+
+    const r = await signInWithPassword(email, body.password);
     if (r.status >= 400) {
-      return sendJson(res, r.status, { error: (r.body && (r.body.msg || r.body.message)) || 'Authentication failed' });
+      const needsConfirmation = supabaseMessage(r.body).toLowerCase().includes('not confirmed');
+      return sendJson(res, r.status, {
+        error: friendlyAuthError(r.body, 'Could not sign in'),
+        needsConfirmation
+      });
     }
     return sendJson(res, 200, {
       user: r.body.user || null,
       access_token: r.body.access_token || null,
-      needsConfirmation: !r.body.access_token
+      refresh_token: r.body.refresh_token || ''
     });
   } catch (e) {
-    return sendJson(res, 502, { error: String(e) });
+    return sendJson(res, 502, { error: 'Authentication service unavailable. Please try again.' });
   }
 }
 
@@ -697,6 +831,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/auth/signup' && req.method === 'POST') return handleAuth(req, res, 'signup');
     if (pathname === '/api/auth/login' && req.method === 'POST') return handleAuth(req, res, 'login');
     if (pathname === '/api/auth/recover' && req.method === 'POST') return handleAuth(req, res, 'recover');
+    if (pathname === '/api/auth/resend' && req.method === 'POST') return handleAuth(req, res, 'resend');
+    if (pathname === '/api/auth/refresh' && req.method === 'POST') return handleAuth(req, res, 'refresh');
     if (pathname === '/api/auth/password' && req.method === 'PUT') return handleAuth(req, res, 'password');
     if (pathname === '/api/auth/me' && req.method === 'GET') {
       const user = await requireUser(req, res);

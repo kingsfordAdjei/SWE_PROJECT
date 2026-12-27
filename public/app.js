@@ -1,9 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'khb_token';
+const REFRESH_KEY = 'khb_refresh';
 const CART_KEY = 'khb_cart';
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || '',
+  refreshToken: localStorage.getItem(REFRESH_KEY) || '',
   user: null,
   products: [],
   cart: loadCart(),
@@ -106,6 +108,7 @@ function setAuthTab(mode) {
   $('auth-password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   show($('forgot-btn'), mode === 'login');
   show($('back-to-login-btn'), recovering);
+  show($('resend-btn'), false);
   show($('auth-hint'), false);
   show($('auth-error'), false);
 }
@@ -132,17 +135,47 @@ function updatePaymentUI() {
   show($('pay-momo'), false);
 }
 
+function storeSession(accessToken, refreshToken) {
+  state.token = accessToken || '';
+  state.refreshToken = refreshToken || '';
+  if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
+  else localStorage.removeItem(TOKEN_KEY);
+  if (state.refreshToken) localStorage.setItem(REFRESH_KEY, state.refreshToken);
+  else localStorage.removeItem(REFRESH_KEY);
+}
+
+function clearSession() {
+  storeSession('', '');
+  state.user = null;
+  state.isAdmin = false;
+  updateAuthUI();
+}
+
 async function restoreSession() {
-  if (!state.token) return;
-  const r = await api('/api/auth/me');
+  if (!state.token && !state.refreshToken) {
+    updateAuthUI();
+    return;
+  }
+  let r = state.token ? await api('/api/auth/me') : { ok: false, status: 401 };
+  if (!r.ok && state.refreshToken) {
+    const refresh = await api('/api/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: state.refreshToken })
+    });
+    if (refresh.ok && refresh.data.access_token) {
+      storeSession(refresh.data.access_token, refresh.data.refresh_token);
+      r = await api('/api/auth/me');
+    } else {
+      clearSession();
+      updateAuthUI();
+      return;
+    }
+  }
   if (r.ok && r.data.user) {
     state.user = r.data.user;
     state.isAdmin = Boolean(r.data.isAdmin);
   } else {
-    state.token = '';
-    state.user = null;
-    state.isAdmin = false;
-    localStorage.removeItem(TOKEN_KEY);
+    clearSession();
   }
   updateAuthUI();
 }
@@ -436,14 +469,31 @@ function startCheckout() {
   show($('checkout-modal'), true);
 }
 
+function showAuthError(message, canResend = false) {
+  const err = $('auth-error');
+  err.textContent = message;
+  show(err, true);
+  show($('resend-btn'), canResend);
+}
+
 async function submitAuth(e) {
   e.preventDefault();
-  const email = $('auth-email').value.trim();
+  const email = $('auth-email').value.trim().toLowerCase();
   const password = $('auth-password').value;
   const err = $('auth-error');
   const hint = $('auth-hint');
   err.hidden = true;
   hint.hidden = true;
+  show($('resend-btn'), false);
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    showAuthError('Please enter a valid email address.');
+    return;
+  }
+  if (state.authMode !== 'recover' && password.length < 6) {
+    showAuthError('Password must be at least 6 characters.');
+    return;
+  }
   $('auth-submit').disabled = true;
 
   if (state.authMode === 'recover') {
@@ -453,8 +503,7 @@ async function submitAuth(e) {
     });
     $('auth-submit').disabled = false;
     if (!r.ok) {
-      err.textContent = r.data.error || 'Could not send reset email';
-      show(err, true);
+      showAuthError(r.data.error || 'Could not send reset email');
       return;
     }
     hint.textContent = 'If an account exists for that email, a password reset link is on its way. Check your inbox and spam folder.';
@@ -462,38 +511,70 @@ async function submitAuth(e) {
     return;
   }
 
-  const r = await api(state.authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password })
-  });
-  $('auth-submit').disabled = false;
+  const wasSignup = state.authMode === 'signup';
+  try {
+    const r = await api(wasSignup ? '/api/auth/signup' : '/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    });
+    $('auth-submit').disabled = false;
 
-  if (!r.ok || !r.data.access_token) {
-    if (r.data.needsConfirmation) {
-      hint.textContent = 'Account created! Please open the confirmation email we sent to ' + email + ', then sign in.';
-      show(hint, true);
-      setAuthTab('login');
-      $('auth-email').value = email;
+    if (!r.ok || !r.data.access_token) {
+      if (r.data.needsConfirmation) {
+        setAuthTab('login');
+        $('auth-email').value = email;
+        hint.textContent = wasSignup
+          ? 'Account created! We sent a confirmation link to ' + email + '. Open it, then sign in — or resend the email below.'
+          : 'Your email is not confirmed yet. Open the confirmation link we sent to ' + email + ', or resend it below.';
+        show(hint, true);
+        show($('resend-btn'), true);
+        return;
+      }
+      if (r.status === 409 || /already exists/i.test(r.data.error || '')) {
+        setAuthTab('login');
+        $('auth-email').value = email;
+      }
+      showAuthError(r.data.error || 'Authentication failed', Boolean(r.data.needsConfirmation));
       return;
     }
-    err.textContent = r.data.error || 'Authentication failed';
-    show(err, true);
-    return;
+
+    storeSession(r.data.access_token, r.data.refresh_token);
+    state.user = r.data.user || { email };
+    await restoreSession();
+    $('auth-password').value = '';
+    toast((state.authMode === 'signup' ? 'Account created! Signed in as ' : 'Signed in as ') + (state.user.email || email));
+
+    const next = state.afterAuth;
+    state.afterAuth = null;
+    if (next === 'checkout') startCheckout();
+    else if (next === 'orders') openOrders();
+    else closeAll();
+  } catch {
+    $('auth-submit').disabled = false;
+    showAuthError('Could not reach the server. Check your connection and try again.');
   }
+}
 
-  state.token = r.data.access_token;
-  state.user = r.data.user || { email };
-  localStorage.setItem(TOKEN_KEY, state.token);
-  await restoreSession();
-  updateAuthUI();
-  $('auth-password').value = '';
-  toast('Signed in as ' + (state.user.email || email));
-
-  const next = state.afterAuth;
-  state.afterAuth = null;
-  if (next === 'checkout') startCheckout();
-  else if (next === 'orders') openOrders();
-  else closeAll();
+async function resendConfirmation() {
+  const email = $('auth-email').value.trim().toLowerCase();
+  if (!email) return;
+  const btn = $('resend-btn');
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  const r = await api('/api/auth/resend', {
+    method: 'POST',
+    body: JSON.stringify({ email })
+  });
+  btn.disabled = false;
+  btn.textContent = 'Resend confirmation email';
+  const hint = $('auth-hint');
+  if (r.ok) {
+    hint.textContent = 'Confirmation email sent to ' + email + '. Check your inbox and spam folder, then sign in.';
+    show(hint, true);
+    show($('auth-error'), false);
+  } else {
+    showAuthError(r.data.error || 'Could not resend confirmation email');
+  }
 }
 
 async function submitCheckout(e) {
@@ -849,16 +930,20 @@ function bindEvents() {
   });
   $('auth-btn').addEventListener('click', () => {
     if (state.token && state.user) {
-      state.token = '';
-      state.user = null;
-      state.isAdmin = false;
-      localStorage.removeItem(TOKEN_KEY);
-      updateAuthUI();
+      clearSession();
       toast('Signed out');
     } else {
       openAuth('login');
     }
   });
+  $('toggle-password').addEventListener('click', () => {
+    const input = $('auth-password');
+    const showPassword = input.type === 'password';
+    input.type = showPassword ? 'text' : 'password';
+    $('toggle-password').textContent = showPassword ? 'Hide' : 'Show';
+    $('toggle-password').setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+  });
+  $('resend-btn').addEventListener('click', resendConfirmation);
 
   $('cart-overlay').addEventListener('click', closeAll);
   document.querySelectorAll('[data-close]').forEach((btn) => {

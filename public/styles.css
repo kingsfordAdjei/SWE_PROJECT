@@ -194,6 +194,9 @@ a { color: var(--accent-dark); }
 .modal input[type="text"], .modal input[type="email"], .modal input[type="password"], .modal input[type="tel"], .modal input[type="number"], .modal textarea {
   width: 100%; margin-top: .3rem; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fdfcfa;
 }
+.password-field { display: flex; align-items: center; position: relative; }
+.password-field input { padding-right: 4rem !important; }
+.show-password { position: absolute; right: .5rem; background: none; border: 0; color: var(--accent-dark); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; padding: .3rem .4rem; }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
 .tab { flex: 1; background: none; border: 0; padding: .8rem; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
 .tab.active { color: var(--ink); border-bottom-color: var(--accent); }
