@@ -31,6 +31,17 @@ const artByCategory = {
   'Comfy Wear': '🧥'
 };
 
+const collectionMeta = {
+  Bedsheets: { label: 'Bedsheets', image: '/images/bedsheets.jpg', blurb: 'Crisp, breathable sheets for everyday comfort.', alt: 'Soft white bed sheets styled on a bed' },
+  Bedding: { label: 'Bedding', image: '/images/duvet.jpg', blurb: 'Duvets and layered sets for a restful night.', alt: 'Crisp white duvet bedding' },
+  Pillows: { label: 'Pillows', image: '/images/pillows.jpg', blurb: 'Plush support that keeps you comfortable.', alt: 'Plush stacked bed pillows' },
+  Bath: { label: 'Bath', image: '/images/bath.jpg', blurb: 'Towels and robes for a calm spa-at-home feel.', alt: 'Folded bath towels and natural soap' },
+  Throws: { label: 'Throws', image: '/images/throws.jpg', blurb: 'Warm textures for sofas and the foot of the bed.', alt: 'Warm knitted throw blanket' },
+  Mattress: { label: 'Mattress', image: '/images/mattress.jpg', blurb: 'Supportive foundations for better sleep.', alt: 'Made bed with neutral linens' },
+  Sleepwear: { label: 'Sleep Wear', image: '/images/sleepwear.jpg', blurb: 'Light, easy pieces for cool, restful nights.', alt: 'Relaxed sleepwear in a bright bedroom' },
+  'Comfy Wear': { label: 'Comfy Wear', image: '/images/comfywear.jpg', blurb: 'Cosy loungewear for slow mornings at home.', alt: 'Cosy loungewear on a sofa' }
+};
+
 function loadCart() {
   try {
     const parsed = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
@@ -210,6 +221,7 @@ async function loadProducts() {
   const notice = $('catalog-notice');
   if (r.data.tableReady === false) {
     state.products = r.data.products || [];
+    renderCollections();
     renderCategories();
     renderProducts();
     // Show the setup hint only if there are no products to display.
@@ -224,8 +236,70 @@ async function loadProducts() {
   }
   show(notice, false);
   state.products = r.data.products || [];
+  renderCollections();
   renderCategories();
   renderProducts();
+}
+
+function selectCategory(category, opts = {}) {
+  state.category = category;
+  state.search = '';
+  const search = $('search');
+  if (search) search.value = '';
+  renderCategories();
+  renderProducts();
+  renderCollections();
+  updateShopHeader();
+  if (opts.scroll) {
+    const target = $(opts.scroll === 'top' ? 'collections' : 'shop');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function updateShopHeader() {
+  const active = state.category !== 'All';
+  const meta = collectionMeta[state.category] || {};
+  const count = state.products.filter((p) => !active || p.category === state.category).length;
+  $('shop-title').textContent = active ? (meta.label || state.category) : 'Shop homes & beddings';
+  $('shop-subtitle').textContent = active
+    ? `${count} item${count === 1 ? '' : 's'} in this collection. Choose a piece below to see details, sizes and colours.`
+    : 'Thoughtfully made essentials for every room and every night.';
+  show($('clear-filter'), active);
+}
+
+function renderCollections() {
+  const grid = $('collection-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const byCat = new Map();
+  for (const p of state.products) {
+    if (!byCat.has(p.category)) byCat.set(p.category, []);
+    byCat.get(p.category).push(p);
+  }
+  const preferred = ['Bedding', 'Bedsheets', 'Pillows', 'Sleepwear', 'Comfy Wear', 'Bath', 'Throws', 'Mattress'];
+  const cats = [...byCat.keys()].sort((a, b) => {
+    const ia = preferred.indexOf(a);
+    const ib = preferred.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || a.localeCompare(b);
+  });
+  for (const cat of cats) {
+    const meta = collectionMeta[cat] || { label: cat, image: (byCat.get(cat)[0] || {}).image_url || '', blurb: 'Explore this collection.', alt: cat };
+    const count = byCat.get(cat).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'collection-card' + (state.category === cat ? ' active' : '');
+    btn.setAttribute('aria-label', `Browse ${meta.label || cat}`);
+    btn.innerHTML = `
+      <img src="${meta.image}" alt="${meta.alt || cat}" loading="lazy" />
+      <div class="collection-overlay">
+        <span class="collection-count">${count} item${count === 1 ? '' : 's'}</span>
+        <h3>${meta.label || cat}</h3>
+        <p>${meta.blurb}</p>
+        <span class="collection-cta">Browse collection <span aria-hidden="true">→</span></span>
+      </div>`;
+    btn.addEventListener('click', () => selectCategory(cat, { scroll: 'shop' }));
+    grid.appendChild(btn);
+  }
 }
 
 function renderCategories() {
@@ -235,14 +309,11 @@ function renderCategories() {
   for (const cat of cats) {
     const btn = document.createElement('button');
     btn.className = 'chip' + (state.category === cat ? ' active' : '');
-    btn.textContent = cat;
-    btn.addEventListener('click', () => {
-      state.category = cat;
-      renderCategories();
-      renderProducts();
-    });
+    btn.textContent = cat === 'All' ? 'All products' : (collectionMeta[cat] ? collectionMeta[cat].label : cat);
+    btn.addEventListener('click', () => selectCategory(cat));
     container.appendChild(btn);
   }
+  updateShopHeader();
 }
 
 function splitOptions(value) {
@@ -997,6 +1068,9 @@ function bindEvents() {
   $('search').addEventListener('input', (e) => {
     state.search = e.target.value;
     renderProducts();
+    if (state.search.trim()) {
+      document.getElementById('shop').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   });
 
   document.querySelectorAll('input[name="paymethod"]').forEach((radio) => {
@@ -1008,14 +1082,16 @@ function bindEvents() {
   });
 
   document.querySelectorAll('[data-jump-category]').forEach((link) => {
-    link.addEventListener('click', () => {
-      state.category = link.dataset.jumpCategory;
-      state.search = '';
-      $('search').value = '';
-      renderCategories();
-      renderProducts();
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      selectCategory(link.dataset.jumpCategory, { scroll: 'shop' });
     });
   });
+
+  const viewAll = $('view-all-collections');
+  if (viewAll) viewAll.addEventListener('click', () => selectCategory('All', { scroll: 'shop' }));
+  const clearFilter = $('clear-filter');
+  if (clearFilter) clearFilter.addEventListener('click', () => selectCategory('All', { scroll: 'shop' }));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAll();
