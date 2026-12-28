@@ -1,4 +1,4 @@
-const http = require('http');
+﻿const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +24,7 @@ const FALLBACK_PRODUCTS = [
   { id: '11111111-1111-4111-8111-111111111103', name: 'Flannel Sheet Set', category: 'Bedding', description: 'Brushed cotton flannel sheets that keep you cosy all winter.', price: 240, stock: 30, sizes: 'Single,Double,Queen', colors: 'Cream,Taupe', image_url: '/images/bedroom.jpg' },
   { id: '11111111-1111-4111-8111-111111111113', name: 'Duvet Set', category: 'Bedding', description: 'Three-piece duvet set with matching pillowcases, stitched for lasting softness.', price: 390, stock: 28, sizes: 'Double,Queen,King', colors: 'Ivory,Sand,Clay', image_url: '/images/duvet.jpg' },
   { id: '11111111-1111-4111-8111-111111111111', name: 'Bedsheets', category: 'Bedsheets', description: 'Breathable sateen bedsheets with a smooth, lustrous finish and deep fitted pockets.', price: 210, stock: 40, sizes: 'Single,Double,Queen,King', colors: 'Ivory,Sage,Blush,Sand', image_url: '/images/bedsheets.jpg' },
-  { id: '11111111-1111-4111-8111-111111111112', name: 'Plain Bedsheets', category: 'Bedsheets', description: 'Minimalist plain cotton bedsheets — crisp, cool and effortless for everyday sleep.', price: 180, stock: 45, sizes: 'Single,Double,Queen,King', colors: 'White,Oat,Stone,Ivory', image_url: '/images/plain-bedsheets.jpg' },
+  { id: '11111111-1111-4111-8111-111111111112', name: 'Plain Bedsheets', category: 'Bedsheets', description: 'Minimalist plain cotton bedsheets â€” crisp, cool and effortless for everyday sleep.', price: 180, stock: 45, sizes: 'Single,Double,Queen,King', colors: 'White,Oat,Stone,Ivory', image_url: '/images/plain-bedsheets.jpg' },
   { id: '11111111-1111-4111-8111-111111111104', name: 'Memory Foam Pillow (Pair)', category: 'Pillows', description: 'Contouring memory foam with a removable washable bamboo cover.', price: 260, stock: 22, sizes: 'Standard,King', colors: 'White', image_url: '/images/pillows.jpg' },
   { id: '11111111-1111-4111-8111-111111111105', name: 'Goose Down Pillow', category: 'Pillows', description: 'Plush, hotel-style loft with a soft cotton shell.', price: 310, stock: 14, sizes: 'Standard,King', colors: 'White', image_url: '/images/hero.jpg' },
   { id: '11111111-1111-4111-8111-111111111106', name: 'Waffle Bath Towel Set', category: 'Bath', description: 'Four quick-drying waffle-weave towels in oatmeal.', price: 190, stock: 26, sizes: 'One Size', colors: 'Oatmeal,Stone', image_url: '/images/bath.jpg' },
@@ -152,7 +152,7 @@ async function requireUser(req, res) {
   try {
     const r = await sbAuth('/auth/v1/user', { headers: { Authorization: 'Bearer ' + token } });
     if (r.status !== 200 || !r.body || !r.body.id) {
-      sendJson(res, 401, { error: 'Session expired — please sign in again' });
+      sendJson(res, 401, { error: 'Session expired â€” please sign in again' });
       return null;
     }
     return r.body;
@@ -327,7 +327,7 @@ function friendlyAuthError(body, fallback) {
     return 'Incorrect email or password. Check your details or create an account.';
   }
   if (raw.includes('is invalid')) {
-    return 'That email address can’t receive mail. Use a valid email such as Gmail or Outlook.';
+    return 'That email address canâ€™t receive mail. Use a valid email such as Gmail or Outlook.';
   }
   if (raw.includes('password')) {
     return 'Password must be at least 6 characters.';
@@ -361,7 +361,7 @@ async function handleAuth(req, res, action) {
         body: JSON.stringify({ refresh_token: refreshToken })
       });
       if (r.status >= 400 || !r.body?.access_token) {
-        return sendJson(res, 401, { error: 'Session expired — please sign in again' });
+        return sendJson(res, 401, { error: 'Session expired â€” please sign in again' });
       }
       return sendJson(res, 200, {
         access_token: r.body.access_token,
@@ -876,3 +876,4 @@ const server = http.createServer(async (req, res) => {
 server.listen(port, '0.0.0.0', () => {
   console.log(`Empire Homes & Beddings listening on port ${port}`);
 });
+
