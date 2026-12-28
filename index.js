@@ -36,6 +36,15 @@ const FALLBACK_PRODUCTS = [
   { id: '11111111-1111-4111-8111-111111111115', name: 'Comfy Wear', category: 'Comfy Wear', description: 'Cosy brushed-knit loungewear for slow mornings and relaxed evenings at home.', price: 195, stock: 25, sizes: 'S,M,L,XL', colors: 'Oatmeal,Caramel,Stone', image_url: '/images/comfywear.jpg' }
 ];
 
+// Until schema_store.sql is applied, demo checkouts and orders are kept in memory
+// so the full shopping flow works even without the database tables.
+const demoStock = new Map();
+const demoOrders = new Map();
+
+function fallbackProducts() {
+  return FALLBACK_PRODUCTS.map((p) => ({ ...p, stock: demoStock.has(p.id) ? demoStock.get(p.id) : p.stock }));
+}
+
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
@@ -182,10 +191,22 @@ function validGhanaPhone(phone) {
   return /^(?:\+?233|0)\d{9}$/.test(normalizePhone(phone));
 }
 
-async function validateCart(items) {
-  const catalog = await sbRest('/rest/v1/products?select=id,name,price,stock');
-  if (catalog.status >= 400 || !Array.isArray(catalog.body)) return null;
-  const byId = new Map(catalog.body.map((p) => [p.id, p]));
+async function validateCart(items, rowsOverride = null) {
+  let rows = rowsOverride;
+  let demoCatalog = false;
+  if (!rows) {
+    const catalog = await sbRest('/rest/v1/products?select=id,name,price,stock');
+    const missing = describeDbError(catalog);
+    if (missing) {
+      rows = fallbackProducts();
+      demoCatalog = true;
+    } else if (catalog.status >= 400 || !Array.isArray(catalog.body)) {
+      return null;
+    } else {
+      rows = catalog.body;
+    }
+  }
+  const byId = new Map(rows.map((p) => [p.id, p]));
   const orderItems = [];
   let subtotal = 0;
 
@@ -213,7 +234,7 @@ async function validateCart(items) {
   subtotal = Math.round(subtotal * 100) / 100;
   const deliveryFee = subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
   const total = Math.round((subtotal + deliveryFee) * 100) / 100;
-  return { orderItems, subtotal, deliveryFee, total };
+  return { orderItems, subtotal, deliveryFee, total, demoCatalog };
 }
 
 async function insertOrderItems(orderId, orderItems) {
@@ -299,7 +320,7 @@ async function handleProducts(req, res) {
   try {
     const r = await sbRest('/rest/v1/products?select=id,name,category,description,price,stock,sizes,colors,image_url&order=created_at.desc');
     const missing = describeDbError(r);
-    if (missing) return sendJson(res, 200, { products: FALLBACK_PRODUCTS, ...missing });
+    if (missing) return sendJson(res, 200, { products: fallbackProducts(), ...missing });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load products', detail: r.body });
     return sendJson(res, 200, { products: Array.isArray(r.body) ? r.body : [], tableReady: true });
   } catch (e) {
@@ -521,12 +542,38 @@ async function handleCheckout(req, res) {
       total: validated.total,
       status: paystackConfigured() ? 'pending' : 'confirmed',
       payment_status: paystackConfigured() ? 'pending' : 'paid_demo',
+      fulfillment_status: 'processing',
       payment_ref: paymentReference(),
       payment_method: paystackConfigured() ? 'paystack' : (body.paymentMethod || 'card'),
       customer_name: String(customer.name).slice(0, 120),
       customer_phone: normalizePhone(customer.phone).slice(0, 40),
       customer_address: String(customer.address).slice(0, 300)
     };
+
+    if (validated.demoCatalog) {
+      if (paystackConfigured()) {
+        return sendJson(res, 503, { error: 'Store tables are not ready yet. Run supabase/schema_store.sql to enable live payments.' });
+      }
+      const order = {
+        ...orderData,
+        id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+        order_items: validated.orderItems.map((it) => ({
+          id: crypto.randomUUID(),
+          name: it.name,
+          unit_price: it.unit_price,
+          quantity: it.quantity,
+          size: it.size,
+          color: it.color
+        }))
+      };
+      if (!demoOrders.has(user.id)) demoOrders.set(user.id, []);
+      demoOrders.get(user.id).unshift(order);
+      for (const it of validated.orderItems) {
+        demoStock.set(it.product_id, Math.max(0, it.stock - it.quantity));
+      }
+      return sendJson(res, 201, { mode: 'demo', order, items: order.order_items });
+    }
 
     const orderInsert = await sbRest('/rest/v1/orders', {
       method: 'POST',
@@ -629,6 +676,8 @@ async function handleOrders(req, res) {
     const r = await sbRest(
       `/rest/v1/orders?select=id,subtotal,delivery_fee,total,status,payment_status,fulfillment_status,payment_ref,payment_method,customer_name,customer_phone,customer_address,created_at,order_items(id,name,unit_price,quantity,size,color)&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`
     );
+    const missing = describeDbError(r);
+    if (missing) return sendJson(res, 200, { orders: demoOrders.get(user.id) || [], demoMode: true });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load orders', detail: r.body });
     return sendJson(res, 200, { orders: Array.isArray(r.body) ? r.body : [] });
   } catch (e) {

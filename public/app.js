@@ -1191,6 +1191,31 @@ function appendJakiMessage(containerId, role, text) {
   box.scrollTop = box.scrollHeight;
 }
 
+function jakiAction(text) {
+  const t = String(text || '').toLowerCase();
+  if (/(track|check|view|see|open).*(my |the )?order|my orders/.test(t)) {
+    closeJakiWidget();
+    openOrders();
+    return true;
+  }
+  if (/(open|view|show).*(my |the )?cart|go to cart/.test(t)) {
+    closeJakiWidget();
+    openCart();
+    return true;
+  }
+  if (/(show me|browse|take me to|open|go to|see)/.test(t)) {
+    for (const [cat, meta] of Object.entries(collectionMeta)) {
+      const label = String(meta.label || cat).toLowerCase();
+      if (t.includes(cat.toLowerCase()) || t.includes(label)) {
+        closeJakiWidget();
+        selectCategory(cat, { scroll: 'shop' });
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function handleJakiSubmit(inputId, containerId) {
   const input = $(inputId);
   if (!input) return;
@@ -1200,6 +1225,7 @@ function handleJakiSubmit(inputId, containerId) {
   const answer = jakiReply(text);
   window.setTimeout(() => appendJakiMessage(containerId, 'bot', answer), 220);
   input.value = '';
+  window.setTimeout(() => jakiAction(text), 260);
 }
 
 function openJakiWidget() {
