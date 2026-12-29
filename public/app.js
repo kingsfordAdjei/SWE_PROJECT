@@ -904,7 +904,12 @@ async function loadAdminProducts() {
   if (!r.ok) { box.textContent = r.data.error || 'Could not load products'; return; }
   box.innerHTML = '';
   const products = r.data.products || [];
-  if (!products.length) { box.innerHTML = '<p class="cart-empty">No products yet.</p>'; return; }
+  if (!products.length) {
+    box.innerHTML = r.data.demoMode
+      ? `<p class="cart-empty">Store database tables are not set up yet. ${r.data.hint || ''}</p>`
+      : '<p class="cart-empty">No products yet.</p>';
+    return;
+  }
   for (const p of products) {
     const row = document.createElement('div');
     row.className = 'admin-row';
@@ -984,7 +989,12 @@ async function loadAdminOrders() {
   if (!r.ok) { box.textContent = r.data.error || 'Could not load orders'; return; }
   box.innerHTML = '';
   const orders = r.data.orders || [];
-  if (!orders.length) { box.innerHTML = '<p class="cart-empty">No orders yet.</p>'; return; }
+  if (!orders.length) {
+    box.innerHTML = r.data.demoMode
+      ? `<p class="cart-empty">Store database tables are not set up yet. ${r.data.hint || ''}</p>`
+      : '<p class="cart-empty">No orders yet.</p>';
+    return;
+  }
   for (const o of orders) {
     const card = renderOrderCard(o);
     const ctrl = document.createElement('div');

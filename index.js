@@ -734,6 +734,8 @@ async function handleAdminProducts(req, res, url) {
 
   if (req.method === 'GET') {
     const r = await sbRest('/rest/v1/products?select=*&order=created_at.desc');
+    const missing = describeDbError(r);
+    if (missing) return sendJson(res, 200, { products: [], demoMode: true, hint: missing.hint });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load products', detail: r.body });
     return sendJson(res, 200, { products: Array.isArray(r.body) ? r.body : [] });
   }
@@ -784,6 +786,8 @@ async function handleAdminOrders(req, res, url) {
     const r = await sbRest(
       '/rest/v1/orders?select=id,user_id,total,status,payment_status,fulfillment_status,payment_ref,customer_name,customer_phone,customer_address,created_at,order_items(id,name,unit_price,quantity,size,color)&order=created_at.desc&limit=100'
     );
+    const missing = describeDbError(r);
+    if (missing) return sendJson(res, 200, { orders: [], demoMode: true, hint: missing.hint });
     if (r.status >= 400) return sendJson(res, 502, { error: 'Could not load orders', detail: r.body });
     return sendJson(res, 200, { orders: Array.isArray(r.body) ? r.body : [] });
   }
