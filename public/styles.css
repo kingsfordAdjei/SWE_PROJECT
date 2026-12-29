@@ -29,16 +29,16 @@ a { color: var(--accent-dark); }
 /* Header */
 .site-header { background: rgba(250, 247, 242, .88); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px); }
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 74px; }
-.brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; color: inherit; transform-origin: 18% 50%; animation: brandLockupCycle 5.5s ease-in-out infinite; will-change: opacity, transform; }
+.brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; color: inherit; transform-origin: 18% 50%; animation: brandLockupCycle 7s cubic-bezier(.45,.05,.55,.95) infinite; will-change: opacity, transform; }
 .brand:hover { animation-play-state: paused; opacity: 1; transform: none; filter: none; }
 .brand-mark { width: 60px; height: 60px; border-radius: 14px; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 1.25rem; overflow: hidden; flex-shrink: 0; box-shadow: 0 10px 22px rgba(35,32,29,.16); }
-.brand-mark.brand-logo { width: 66px; height: 66px; background: none; border: 0; padding: 0; box-shadow: none; }
-.brand-mark.brand-logo img { width: 100%; height: 100%; object-fit: contain; background: none; border-radius: 0; display: block; image-rendering: auto; filter: brightness(0) saturate(100%) drop-shadow(0 3px 8px rgba(0,0,0,.14)); transition: transform .35s ease; }
-.brand:hover .brand-mark.brand-logo img { transform: scale(1.06); }
+.brand-mark.brand-logo { width: 68px; height: 68px; background: none; border: 0; padding: 0; box-shadow: none; }
+.brand-mark.brand-logo img { width: 100%; height: 100%; object-fit: contain; background: none; border-radius: 0; display: block; image-rendering: auto; animation: emblemSpin 18s linear infinite, emblemGlowDark 4.5s ease-in-out infinite; will-change: transform, filter; transition: transform .4s ease; }
+.brand:hover .brand-mark.brand-logo img { animation: none; transform: rotate(0deg) scale(1.06); filter: brightness(0) saturate(100%) drop-shadow(0 4px 12px rgba(166,111,67,.28)); }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text strong { font-size: 1.08rem; letter-spacing: -.01em; }
 .brand-text small { font-size: .68rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
-.brand-animate strong { display: block; background: linear-gradient(110deg, #23201d 10%, #a66f43 45%, #d2a06f 55%, #23201d 90%); background-size: 220% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brandShimmer 3s linear infinite; }
+.brand-animate strong { display: block; background: linear-gradient(110deg, #23201d 10%, #a66f43 45%, #d2a06f 55%, #23201d 90%); background-size: 220% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brandShimmer 3.4s linear infinite; }
 .brand-animate small { display: block; }
 .brand:hover .brand-animate strong { animation-play-state: paused; }
 .main-nav { display: flex; gap: 1.6rem; }
@@ -206,13 +206,16 @@ body.auth-locked .jaki-launcher,
 body.auth-locked .jaki-widget { display: none !important; }
 .auth-gate { min-height: 100vh; display: grid; grid-template-columns: 1.05fr .95fr; background: var(--card); }
 .gate-visual { position: relative; overflow: hidden; color: #fff; min-height: 100vh; }
-.gate-visual-bg { position: absolute; inset: -4%; background: url('/images/hero.jpg') center/cover no-repeat; animation: kenBurns 22s ease-in-out infinite alternate; }
-.gate-visual::after { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(24,18,13,.62), rgba(24,18,13,.32) 45%, rgba(24,18,13,.82)); }
+.gate-visual-bg { position: absolute; inset: -4%; background: url('/images/hero.jpg') center/cover no-repeat; animation: kenBurns 22s ease-in-out infinite alternate; will-change: transform; }
+.gate-visual::before { content: ''; position: absolute; inset: -30%; z-index: 1; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255,231,199,.18) 50%, transparent 62%); animation: gateSheen 11s ease-in-out infinite; }
+.gate-visual::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(160deg, rgba(24,18,13,.62), rgba(24,18,13,.32) 45%, rgba(24,18,13,.82)); }
 .gate-visual-content { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 3rem clamp(2rem, 5vw, 4.5rem); }
-.gate-brand { color: #fff; }
+.gate-brand { color: #fff; position: relative; isolation: isolate; }
+.gate-brand::before { content: ''; position: absolute; inset: -28px -40px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 30% 50%, rgba(238,203,162,.38), rgba(238,203,162,0) 68%); filter: blur(12px); animation: gateAura 5.5s ease-in-out infinite; }
 .gate-brand .brand-mark { background: rgba(255,255,255,.92); color: var(--ink); }
 .gate-brand .brand-mark.brand-logo { background: none; }
-.gate-brand .brand-mark.brand-logo img { filter: brightness(0) invert(1) drop-shadow(0 4px 12px rgba(0,0,0,.35)); }
+.gate-brand .brand-mark.brand-logo img { animation: emblemSpin 18s linear infinite, emblemGlowLight 4.5s ease-in-out infinite; }
+.gate-brand:hover .brand-mark.brand-logo img { animation: none; transform: rotate(0deg) scale(1.06); filter: brightness(0) invert(1) drop-shadow(0 0 18px rgba(255,235,205,.6)) drop-shadow(0 4px 12px rgba(0,0,0,.35)); }
 .gate-brand .brand-text small { color: rgba(255,255,255,.75); }
 .gate-brand .brand-animate strong { background-image: linear-gradient(110deg, #fff6ea 10%, #f0c89a 45%, #ffe6c8 55%, #fff6ea 90%); }
 .gate-visual-copy { max-width: 460px; animation: fadeUp .9s both; }
@@ -331,12 +334,27 @@ body.auth-locked .jaki-widget { display: none !important; }
 @keyframes slideIn { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes popIn { from { opacity: 0; transform: scale(.96) translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes brandLockupCycle {
-  0% { opacity: 0; transform: translateY(8px) rotate(-9deg) scale(.96); filter: blur(2px); }
-  14% { opacity: 1; transform: translateY(0) rotate(-4deg) scale(1); filter: blur(0); }
-  42% { opacity: 1; transform: translateY(0) rotate(6deg) scale(1); filter: blur(0); }
-  70% { opacity: 1; transform: translateY(0) rotate(-4deg) scale(1); filter: blur(0); }
-  86% { opacity: 0; transform: translateY(-6px) rotate(8deg) scale(.98); filter: blur(1px); }
-  100% { opacity: 0; transform: translateY(8px) rotate(-9deg) scale(.96); filter: blur(2px); }
+  0% { opacity: 0; transform: translateY(9px) rotate(-6deg) scale(.97); filter: blur(2px); }
+  14% { opacity: 1; transform: translateY(0) rotate(-1deg) scale(1); filter: blur(0); }
+  46% { opacity: 1; transform: translateY(-3px) rotate(1.5deg) scale(1); filter: blur(0); }
+  78% { opacity: 1; transform: translateY(0) rotate(-1deg) scale(1); filter: blur(0); }
+  92% { opacity: 0; transform: translateY(-7px) rotate(5deg) scale(.98); filter: blur(1.5px); }
+  100% { opacity: 0; transform: translateY(9px) rotate(-6deg) scale(.97); filter: blur(2px); }
+}
+@keyframes emblemSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes emblemGlowDark {
+  0%, 100% { filter: brightness(0) saturate(100%) drop-shadow(0 3px 8px rgba(0,0,0,.14)); }
+  50% { filter: brightness(0) saturate(100%) drop-shadow(0 3px 14px rgba(166,111,67,.32)); }
+}
+@keyframes emblemGlowLight {
+  0%, 100% { filter: brightness(0) invert(1) drop-shadow(0 4px 12px rgba(0,0,0,.35)); }
+  50% { filter: brightness(0) invert(1) drop-shadow(0 0 16px rgba(255,235,205,.55)) drop-shadow(0 4px 12px rgba(0,0,0,.35)); }
+}
+@keyframes gateAura { 0%, 100% { opacity: .45; transform: scale(.9); } 50% { opacity: .95; transform: scale(1.12); } }
+@keyframes gateSheen {
+  0% { transform: translateX(-45%) rotate(8deg); opacity: 0; }
+  35% { opacity: .9; }
+  70%, 100% { transform: translateX(45%) rotate(8deg); opacity: 0; }
 }
 @keyframes brandShimmer { 0% { background-position: 0% 50%; } 100% { background-position: 220% 50%; } }
 
