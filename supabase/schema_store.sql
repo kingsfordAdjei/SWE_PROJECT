@@ -1,4 +1,4 @@
--- Kingsford Homes & Beddings — store schema
+-- Empire Homes & Beddings – store schema
 -- Run in Supabase Dashboard -> SQL Editor. Safe to re-run.
 
 create extension if not exists pgcrypto;
